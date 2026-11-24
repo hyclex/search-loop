@@ -29,3 +29,9 @@ Generate a search plan from a campaign brief, review and approve it, then compil
 | Plan and implement one variant | [Solution-Planner](templates/solution-planner.toml), [Solution-Implementer](templates/solution-implementer.toml), and [build and run handoffs](templates/build-run-handoffs.md) |
 | Evaluate, recover, and confirm | [Solution-Executor](templates/solution-executor.toml) and [finalist freeze](templates/finalist-freeze.md) for Main and the trusted runner |
 | Ask for steering or close a session | [Decision and closing report](templates/human-report.md) for Main |
+
+## License
+
+Copyright 2026 Yaochen Hu.
+
+The contents of this repository are licensed under the [Apache License, Version 2.0](LICENSE).
