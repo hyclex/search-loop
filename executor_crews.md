@@ -1,0 +1,68 @@
+# Executor crews
+
+A human approves the search plan. Two compiler agents turn it into a versioned crew. The primary session runs the generated goal prompt and launches the named `Main` agent. Main coordinates four workers, and the runner manages long-lived experiments. The primary session relays human decisions and receives Main's closing report. [Search blueprint](auto_search_design.md) · [Quick start](README.md)
+
+## Who owns each decision?
+
+| Role | Input and decision | Handoff and acceptance |
+| --- | --- | --- |
+| [Compile-Planner](Compile-Planner.toml) | Read the approved search plan, blueprint, available tools, and relevant prior evidence. Decide how to implement the campaign. | Write the versioned compilation plan. Identify the owner, tool or role, input, output, and check for each requirement. [Compilation handoff](templates/compile-handoff.md) |
+| [Compile-Implementer](Compile-Implementer.toml) | Read the pinned compilation plan and its source plan. Bind roles, tools, and paths for this campaign. | Deliver the crew README, goal prompt, `Main.toml`, four worker TOMLs, and verification evidence for both levels of dispatch. [Goal prompt](templates/main-start.md) · [Tool contract](templates/tool-contract.md) |
+| [Main](templates/Main.toml) | Accept the bound campaign inputs from the primary session. Reconcile current state and runner receipts, dispatch workers, and decide what to admit, freeze, escalate, or close. | Commit shared state, retain decision rationale, and publish the dashboard and closing report. Send decisions requiring human input and the final report back to the primary session. [Decision and report template](templates/human-report.md) |
+| [Search-Scheduler](templates/search-scheduler.toml) | Inspect the permitted development evidence and the current queue. Recommend new ideas, priorities, promotions, or a stop. | Return ranked ideas or decisions with parent IDs, evidence, mechanism, and rationale. `Main` applies the plan's selection rule and commits the result. [Search state](templates/search-state.md) |
+| [Solution-Planner](templates/solution-planner.toml) | Take one admitted idea, its parents, the allowed changes, and the intended comparison. | Return a build plan naming reused code, intended changes, variant eligibility, and the checks that would detect a broken implementation. [Build handoff](templates/build-run-handoffs.md) |
+| [Solution-Implementer](templates/solution-implementer.toml) | Build the assigned variant from that plan. Keep eligible designs' task and adaptation memories, each with preparation and post-task update. Mark baselines and ablations as controls. | Return the entrypoint, adjacent variant descriptor, recoverable source and dependencies, offline check evidence, and runner invocation. A build error returns to the Implementer under the repair allowance. [Variant and run records](../Research_Workflow.md#variant-and-run-records) |
+| [Solution-Executor](templates/solution-executor.toml) | Take a verified variant, `Main`'s admission, and the assigned runner operation. Launch or recover it under the declared protocol. | Return the launch ID and receipt immediately. The runner reports completion, coverage, and costs. The Executor reconciles exceptions and `Main` decides the next admission. [Run handoff](templates/build-run-handoffs.md) |
+
+Use a short assignment with its objective, permitted evidence, output, and acceptance check. Give each worker a fresh context, a summary, and access to the necessary sources. If the approved plan or a report contains protected details, pass a role-specific view tied to the same revision. Because Codex subagents inherit parent permissions, the host or runner must enforce any required access boundary. [Codex subagents](https://developers.openai.com/codex/subagents/) · [MLAgentBench environment and grader](https://github.com/snap-stanford/MLAgentBench)
+
+### Model defaults
+
+| Tag | Model | Reasoning effort | Role |
+| --- | --- | --- | --- |
+| Arch-Analyzer | `gpt-6.2-astra` | `ultra` | Compile-Planner |
+| Analyzer | `gpt-6.2-astra` | `max` | Search-Scheduler, Solution-Planner |
+| Power-Implementer | `gpt-6.2-astra` | `high` | Compile-Implementer |
+| Implementer | `gpt-6.2-sol` | `high` | Solution-Implementer |
+| Monitor | `gpt-6.2-sol` | `medium` | Main, Solution-Executor |
+
+Resolve the profile once per crew version. Record campaign overrides and verify the host supports the selected settings. The task-solving model belongs to the variant's evaluation contract.
+
+## From idea to evidence
+
+1. **Compile and preflight.** The search plan sets the objective, eligible designs, evidence, selection rule, resources, and stopping conditions. The compilation plan binds the approved revision to a specific crew, runner, and checks. Before live admission, verify host role resolution, allowed task selection, evidence isolation, all write paths, and the capabilities the plan relies on. Use offline checks first and charge any required live smoke test to the plan. The native AppWorld launcher exposes test splits and selects its own raw output root. A campaign needs a verified integration for its development partition and bounded writes. [Launcher](../../MetaWeft/experiment/appworld/launch.py) · [Blueprint requirements](auto_search_design.md#requirements)
+2. **Rank and build.** Ask the Scheduler when the queue is empty or new development evidence would change a decision. Keep one ordered queue of idea IDs with lineage and preserve useful alternative parents. Use strategy-specific state, such as MCTS statistics, when the plan selects that strategy. Use one build lane across candidates. One Planner hands one idea to one Implementer before the next candidate enters the lane. Verified independent evaluations can overlap the next build.
+3. **Admit and execute.** Before dispatch, persist a unique run identity and reserve the allowed spend, time, and capacity. Account for in-flight commitments and leave the confirmation and reporting allowance available. Enforce worker and physical provider-request limits separately, including nested chat, embeddings, and retries. Run tasks sequentially within each stream and commit both memory updates before advancing. Isolate mutable memory, simulator state, checkpoints, and outputs between streams. Record cache mode and the session cache path even for fresh `no_cache` calls. [Cache contract](../../MetaWeft/service/llm/README.md#response-cache)
+4. **Decide from development evidence.** The Scheduler can inspect only evidence released under the development protocol. The task solver sees task and environment observations and the permitted post-task scalar reward. Keep evaluator details, reference solutions, and reserved confirmation material out of its prompts and memories. Treat proxy scores and short prefixes as prioritization evidence until the plan's rule has been backtested on representative complete streams. Preserve the full-evaluation route for new mechanisms and audit a sample of rejections. [Proxy and prefix evaluation](auto_search_design.md#speed-up-evaluation)
+5. **Freeze and close.** Reserve unseen confirmation tasks before exploration. When the plan's development target or stopping condition is met, `Main` closes exploration and freezes eligible finalists, the matched reference, source, settings, task order, repetitions, feedback, and selection rule before releasing confirmation work to the runner. Repeat whole streams with fresh calls and independently initialized memories. Label repeats on inspected tasks as exposed replication. If confirmation informs a change, record the exposure and use a new unseen partition for a new confirmation claim. Report uncertainty, missing evidence, or a confirmation that could not finish. A session can close without an improvement. [Finalist freeze](templates/finalist-freeze.md) · [Prior exposed replication](../../auto_explore/20261119_v1_v2_completion_20261119T161846Z/summary.md)
+
+### Decisions on interrupted or incomplete work
+
+| Observation | Next action and owner |
+| --- | --- |
+| Build check fails | `Main` retains the failed build and assigns the Implementer a bounded repair, if allowed. Check the repaired source before admitting it. When the allowance is exhausted, mark the build failed and free the lane. The hypothesis remains open. |
+| Launch times out or the coordinator restarts | The Executor reconciles the recorded run ID with the runner's process, receipts, and checkpoints. While the outcome is unknown, retain the reservation and withhold duplicate dispatch. The runner owns bounded provider retries. |
+| Stream ends early | The Executor records the actual coverage and reason. `Main` applies the approved recovery, pruning, or stopping rule. Recover a failed attempt only from a verified committed boundary for both memories. Promotion from a completed prefix starts from the declared initial state unless extension was separately verified and budgeted. [Recovery contract](../../MetaWeft/experiment/appworld/README.md#recovery) |
+| Completed stream scores poorly | The Scheduler can recommend retaining, deprioritizing, or branching from the design. A low score alone does not trigger repair or another sample. |
+| Harness or scoring defect appears | `Main` holds the affected comparisons, records the defect and any authorized harness repair, and revalidates the affected evidence. Changes to the agreed evaluation contract go to the human. |
+| Deadline or spending cutoff arrives | `Main` closes the affected admissions and applies the plan's finish-or-stop rule to active work. Reconcile actual costs and disclose any unresolved commitments in the report. |
+| A proposed action exceeds the plan | `Main` holds the affected action and gives the human the evidence, recommendation, resource effect, and permitted work that can continue. Apply an approved revision prospectively and record which runs it governs. |
+
+## Records and reporting
+
+An **idea** describes a mechanism and its supporting evidence. A **variant** is the implementation with its own lineage. A **run** is one identified evaluation attempt of a variant. Link a recovery to its predecessor and preserve each attempt's evidence and cost. Research memory about past ideas belongs to the search crew. A candidate's task and adaptation memories belong to its stream.
+
+Use paths relative to the workspace root. `auto_explore/<session_id>/` holds the approved plan, crew versions under `agents/<crew_version>/`, variants, session runner, and lightweight views. Snapshot the active instructions under `prompts/`. `Main` alone commits `state.json` and decisions and serializes updates to shared indexes across sessions. Workers return handoffs and write only their assigned artifacts. Shared tools live under `tool/` and are prepared outside bounded execution. [Path and ownership table](auto_search_design.md#detailed-paths)
+
+Keep raw run evidence in `raw_logs/auto_explore/<session_id>/runs/<run_id>/`, search traces and accounting in the sibling `search/` directory, and the response store under `cache/`. For each operation, capture timing, model, tokens, and credit or cost coverage. Budget discovery work, repairs, retries, and reporting. Report newly incurred spend, cache reuse, and candidate operating cost separately. Carry unmeasured usage as unknown.
+
+Use `dash.md` for progress and `decisions.md` for choices. Open `summary.md` with the result, evidence class, and next decision. Link the performance–cost shortlist to preserved runs, including proposal and evaluation counts, matched repetitions, failures, partial coverage, negative results, uncertainties, and the stopping reason. [Human report](templates/human-report.md)
+
+## Why these choices
+
+- AIRA-dojo found that search operators and selection policies interact, and that validation ranking can miss a stronger test candidate. ADAS keeps an archive of evaluated agents, and GEPA uses complementary candidates. These findings motivate recording operators, alternative parents, and frozen selection. The campaign still chooses the strategy. [AIRA-dojo](https://arxiv.org/abs/2507.02554) · [ADAS](https://arxiv.org/abs/2408.08435) · [GEPA](https://arxiv.org/abs/2507.19457)
+- AIDE distinguishes drafting, debugging, and improvement. MAST found failures in role specification, coordination, and verification. Anthropic reports duplicate work when delegated tasks were underspecified. These observations motivate an explicit build handoff and one owner per decision. [AIDE implementation](https://github.com/WecoAI/aideml/blob/main/aide/agent.py) · [MAST](https://arxiv.org/abs/2503.13657) · [Multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)
+- Human–AI interaction guidelines emphasize timely feedback and efficient correction. Here the dashboard answers “what happened?” and the decision brief identifies what the human can change and what that choice costs. [Guidelines for Human–AI Interaction](https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/)
+- Hyperband motivates staged allocation. Its results do not establish that a MetaWeft prefix predicts the benefit of later memory updates. AWS documents how timeouts can occur after a successful operation and how retries amplify load. The crew therefore calibrates early rejection and reconciles a launch before retrying it. [Hyperband](https://jmlr.org/papers/v18/16-558.html) · [AWS Builders’ Library](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+
+A dedicated failure-analysis agent and automatic crew recompilation remain [future work](future_works.md).

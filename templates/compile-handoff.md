@@ -1,0 +1,33 @@
+# Compile handoff
+
+**Summary** — Compile crew `<crew_version>` for `<session_id>` under approved plan `<revision/link>`. The change from the previous crew is `<change and reason, or initial version>`. The outstanding launch requirement is `<capability, owner, verification, or none>`.
+
+Compile-Planner fills this as `auto_explore/<session_id>/agents/<crew_version>/compile-plan.md`. Compile-Implementer builds from that revision. Keep previously used crews recoverable. [Crew design](../executor_crews.md) · [Session paths](../auto_search_design.md#detailed-paths)
+
+| Agreed input | Binding for this crew |
+| --- | --- |
+| Objective and scope | `<eligible systems, controls, parents/source, fixed components, cost and performance selection rule>` |
+| Search policy | `<how Search-Scheduler proposes, ranks, promotes or prunes using permitted development evidence>` |
+| Evidence and confirmation | `<development protocol, who can see each input, freeze authority, opaque confirmation reference, repetition and reporting rules>` |
+| Resources and intervention | `<spend, time, workers, physical requests, retries, confirmation/reporting reserve, stopping and human decision conditions>` |
+| Environment | `<verified checkout, root-launched commands, capability/profile mapping to actual models and effort, writable paths, output and cache routing>` |
+
+### Build instructions
+
+| Output | What Compile-Implementer must supply |
+| --- | --- |
+| `README.md` | Crew version and approved plan, role/file map, tool commands and verification status, how to start Main from the workspace root. |
+| [main-start.md](main-start.md) | A goal prompt ready to submit in the primary session. Bind the session ID, approved plan revision, crew version/README, state, runner, permitted evidence and output paths. Launch or reattach to Main by name, pass these inputs, relay human decisions and collect the report. |
+| [Main.toml](Main.toml) | Named `Main` agent using Monitor. Define the campaign loop, state ownership, dispatch of the four workers, stopping conditions and reporting under the approved plan. |
+| Four worker TOMLs in the crew directory | [Search-Scheduler](search-scheduler.toml), [Solution-Planner](solution-planner.toml), [Solution-Implementer](solution-implementer.toml), [Solution-Executor](solution-executor.toml). Bind each role's profile, permitted inputs, write scope, output and caller. |
+| Session integration | `<existing or needed runner/tools, their location and precise change>`. Use one planning/implementation lane and the approved number of independent evaluations. |
+
+For each changed file give its path, source or template, expected behavior and offline acceptance check. Reference the [state](search-state.md), [handoffs](build-run-handoffs.md), [freeze record](finalist-freeze.md), [human report](human-report.md) and [tool contract](tool-contract.md) at their point of use. Resolve template links against their actual destination when generating the crew.
+
+### Return to the setup session
+
+- **Built** — `<crew directory, README, startup instructions, resolved profiles, tool paths, snapshot/version>`.
+- **Verified offline** — `<five TOMLs parse, goal inputs and links resolve, plan fidelity, dry-run trace, recovery/admission checks>`. Record how the primary resolves Main and how Main resolves, dispatches and collects each worker. Give the launch host, permitted delegation depth, tools, available agent slots including Main, and verification evidence.
+- **Requires a live check** — `<command, expected evidence, ceiling and approved allowance, or none>`. **Blocked** — `<failed or unverified required capability, affected action and remedy>`.
+
+Preserve the approved plan. If implementation would change its scope, evidence, resources or objective, send the specific decision to the human before using the changed setup.
