@@ -2,7 +2,7 @@
 
 **Summary** — `<session / plan revision / as of>`. **Finding** — `<one evidence-backed sentence with its evaluation stage>`. **Decision** — `<one decision needed, or none>`. **Next** — `<authorized action or stopping reason, remaining budget/deadline>`.
 
-Main uses the short form for updates and steering. Add the evidence table for a checkpoint or final report. Keep `auto_explore/<session_id>/dash.md` current, record decisions in `decisions.md` and publish the closeout in `summary.md`. Preserve prior report versions under the session's raw search records. [Reporting and paths](../auto_search_design.md#logs)
+Search-Scheduler authors research decisions, steering recommendations and the scientific closeout. Main supplies verified progress and resource figures, relays the brief through the primary session and records the decision with its author. Main keeps `auto_explore/<session_id>/dash.md` current, records decisions in `decisions.md` and publishes the closeout in `summary.md`. Preserve prior report versions under the session's raw search records. [Reporting and paths](../auto_search_design.md#logs)
 
 ### Steering
 
@@ -15,7 +15,9 @@ Main uses the short form for updates and steering. Add the evidence table for a 
 
 ### Evidence and closeout
 
-| Variant and matched comparator | Stage / protocol / run refs | Actual stream coverage and repetitions | Performance, uncertainty and operating cost |
+Use the evidence table for a checkpoint or final report. For the scientific closeout, give the Scheduler a separate assignment with the permitted development record and only the confirmation results released for reporting. Its findings and next steps belong in the report. Keep the development queue and search statistics frozen.
+
+| Variant and matched comparator | Stage / protocol / run refs | Actual evaluation coverage and repetitions | Performance, uncertainty and operating cost |
 | --- | --- | --- | --- |
 | `<IDs, frozen version when applicable>` | `<development, exposed replication or unseen confirmation, plus full/prefix/proxy>` | `<completed/planned, failures or degradation>` | `<matched measures, units, cost coverage>` |
 

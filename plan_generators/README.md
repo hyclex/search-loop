@@ -10,10 +10,12 @@ Follow docs/auto_search_designs/plan_generators/generate_plan.md with campaign_b
 
 ## Example campaign brief
 
-This example borrows the v1/v2 question from an earlier campaign. Replace the evidence placeholder with the report paths or excerpts available for development in your campaign. [Historical planning prompt](../../auto_search_prompts/20261118_v1_v2_analysis_search/20261118_gen_plan.md)
+This example uses a benchmark with independent inputs. Supply the baseline and development evidence available for your campaign.
 
-> Compare MetaWeft v1 and v2. Find an adaptation prompt or change to the context it receives that solves more tasks than v2 on matched streams. Break ties using lower total operating cost. Keep retrieval, model settings, task order and memory reset rules fixed.
+> Improve `<baseline parser>` on the approved set of independent input files. Rank candidates by the number of correct outputs, breaking ties by median runtime under matched conditions. Keep the input format, scorer and hardware fixed.
 >
-> Permitted development evidence is limited to `<cleared v1/v2 failure reports and ReMe excerpts>`. Use those examples to identify where retrieved advice conflicts with the target task. Prioritize one matched comparison per mismatch pattern. Reserve confirmation evidence for the frozen finalists.
+> Use `<development cases and failure reports>` to choose the first comparison. Include a case the baseline already handles so we can detect regressions. Reserve unseen files for the frozen finalists.
 
-A brief can supply a search strategy, suggest efficiency techniques, or leave either open for the generator. Review the draft’s executable metrics, selection rule, evidence permissions and resource limits, then pass the approved plan path to the [compiler](../compile_plan.md).
+A brief can specify a search strategy and state organization, suggest efficiency techniques, or leave these choices open. A previous campaign illustrates how to specify ordered evaluations with evolving memory. [Historical planning prompt](../../auto_search_prompts/2026111800_v1_v2_analysis_search/20261118_gen_plan.md)
+
+Review the draft’s executable metrics, selection rule, evidence permissions and resource limits, then pass the approved plan path to the compiler. [Plan compiler](../compile_plan.md)

@@ -10,14 +10,14 @@ Generate a search plan from a campaign brief, review and approve it, then compil
    Follow docs/auto_search_designs/plan_generators/generate_plan.md with campaign_brief="<your campaign brief>".
    ```
 
-2. **Review and approve the plan.** Check the metric implementation and its verification result, the selection rule, search scope and strategy, development and reserved confirmation evidence, resource limits, and stopping conditions. Resolve open decisions and record your approval of the revision. [Search planning](auto_search_design.md#search-planning)
+2. **Review and approve the plan.** Check the benchmark protocol, verified metrics, selection rule, search scope and strategy, development and reserved confirmation evidence, resource limits, and stopping conditions. If you prescribe how search state is organized, the crew follows it. If you leave that open, the Scheduler can keep a ranked queue or use MCTS when the tree helps it make a search decision. Record your approval of the revision. [Search planning](auto_search_design.md#search-planning)
 3. **Compile from the approved plan path.** Use this request in a setup session. It invokes both compilers and returns the crew version, readiness, README, and startup prompt. [Compilation entry point](compile_plan.md)
 
    ```text
    Follow docs/auto_search_designs/compile_plan.md with search_plan_path="<path to the approved search plan>".
    ```
 
-4. **Start Main.** From the workspace root, submit the versioned `main-start.md` as written in the primary Codex session. It launches the named `Main` agent with the campaign inputs filled in. The primary session owns the goal and relays human decisions. Main coordinates the workers and returns the closing report. Follow progress in `dash.md` and read the results in `summary.md`. [Goal prompt](templates/main-start.md) · [Main agent](templates/Main.toml)
+4. **Start Main.** From the workspace root, submit the versioned `main-start.md` in the primary Codex session. The primary session launches `Main`, owns the goal and relays human steering. Search-Scheduler makes research decisions and interprets released results at closeout. Main checks limits, dispatches work and publishes the Scheduler's conclusions with costs and status. Follow progress in `dash.md` and read the results in `summary.md`. [Goal prompt](templates/main-start.md) · [Main agent](templates/Main.toml)
 
 ## Template index
 
@@ -25,10 +25,10 @@ Generate a search plan from a campaign brief, review and approve it, then compil
 | --- | --- |
 | Compile the crew | [Compilation handoff](templates/compile-handoff.md) for both compilers, [tool contract](templates/tool-contract.md) for the Implementer and runner |
 | Launch and coordinate the campaign | [Goal prompt](templates/main-start.md) for the primary session and [Main agent](templates/Main.toml) for orchestration |
-| Rank ideas and commit the queue | [Search-Scheduler](templates/search-scheduler.toml) and [search state](templates/search-state.md) for the Scheduler and Main |
+| Decide and record the next experiment | [Search-Scheduler](templates/search-scheduler.toml) decides and Main commits the [search state](templates/search-state.md) |
 | Plan and implement one variant | [Solution-Planner](templates/solution-planner.toml), [Solution-Implementer](templates/solution-implementer.toml), and [build and run handoffs](templates/build-run-handoffs.md) |
-| Evaluate, recover, and confirm | [Solution-Executor](templates/solution-executor.toml) and [finalist freeze](templates/finalist-freeze.md) for Main and the trusted runner |
-| Ask for steering or close a session | [Decision and closing report](templates/human-report.md) for Main |
+| Evaluate, recover, and confirm | [Solution-Executor](templates/solution-executor.toml) and [finalist freeze](templates/finalist-freeze.md) for Main to record the Scheduler's selection and dispatch the runner |
+| Ask for steering or close a session | [Human report](templates/human-report.md) with the Scheduler's research judgment and Main's operational status |
 
 ## License
 

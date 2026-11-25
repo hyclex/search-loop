@@ -1,68 +1,222 @@
-# Executor crews
+# The Executor Crews
 
-A human approves the search plan. Two compiler agents turn it into a versioned crew. The primary session runs the generated goal prompt and launches the named `Main` agent. Main coordinates four workers, and the runner manages long-lived experiments. The primary session relays human decisions and receives Main's closing report. [Search blueprint](auto_search_design.md) · [Quick start](README.md)
+Given an agreed search plan, two compiler agents prepare the crew. I submit the generated goal prompt to launch `Main`. The Search-Scheduler decides which ideas to pursue and delivers the research findings. Main monitors the campaign, dispatches the agreed work, and relays those findings with the execution record. The plan binds the crew to the benchmark and its evaluation protocol. [Auto search design](auto_search_design.md) · [Quick start](README.md)
 
-## Who owns each decision?
+## A Few Principles
 
-| Role | Input and decision | Handoff and acceptance |
-| --- | --- | --- |
-| [Compile-Planner](Compile-Planner.toml) | Read the approved search plan, blueprint, available tools, and relevant prior evidence. Decide how to implement the campaign. | Write the versioned compilation plan. Identify the owner, tool or role, input, output, and check for each requirement. [Compilation handoff](templates/compile-handoff.md) |
-| [Compile-Implementer](Compile-Implementer.toml) | Read the pinned compilation plan and its source plan. Bind roles, tools, and paths for this campaign. | Deliver the crew README, goal prompt, `Main.toml`, four worker TOMLs, and verification evidence for both levels of dispatch. [Goal prompt](templates/main-start.md) · [Tool contract](templates/tool-contract.md) |
-| [Main](templates/Main.toml) | Accept the bound campaign inputs from the primary session. Reconcile current state and runner receipts, dispatch workers, and decide what to admit, freeze, escalate, or close. | Commit shared state, retain decision rationale, and publish the dashboard and closing report. Send decisions requiring human input and the final report back to the primary session. [Decision and report template](templates/human-report.md) |
-| [Search-Scheduler](templates/search-scheduler.toml) | Inspect the permitted development evidence and the current queue. Recommend new ideas, priorities, promotions, or a stop. | Return ranked ideas or decisions with parent IDs, evidence, mechanism, and rationale. `Main` applies the plan's selection rule and commits the result. [Search state](templates/search-state.md) |
-| [Solution-Planner](templates/solution-planner.toml) | Take one admitted idea, its parents, the allowed changes, and the intended comparison. | Return a build plan naming reused code, intended changes, variant eligibility, and the checks that would detect a broken implementation. [Build handoff](templates/build-run-handoffs.md) |
-| [Solution-Implementer](templates/solution-implementer.toml) | Build the assigned variant from that plan. Keep eligible designs' task and adaptation memories, each with preparation and post-task update. Mark baselines and ablations as controls. | Return the entrypoint, adjacent variant descriptor, recoverable source and dependencies, offline check evidence, and runner invocation. A build error returns to the Implementer under the repair allowance. [Variant and run records](../Research_Workflow.md#variant-and-run-records) |
-| [Solution-Executor](templates/solution-executor.toml) | Take a verified variant, `Main`'s admission, and the assigned runner operation. Launch or recover it under the declared protocol. | Return the launch ID and receipt immediately. The runner reports completion, coverage, and costs. The Executor reconciles exceptions and `Main` decides the next admission. [Run handoff](templates/build-run-handoffs.md) |
+These are my thoughts on how to reduce the token cost and improve the overall reliability.
 
-Use a short assignment with its objective, permitted evidence, output, and acceptance check. Give each worker a fresh context, a summary, and access to the necessary sources. If the approved plan or a report contains protected details, pass a role-specific view tied to the same revision. Because Codex subagents inherit parent permissions, the host or runner must enforce any required access boundary. [Codex subagents](https://developers.openai.com/codex/subagents/) · [MLAgentBench environment and grader](https://github.com/snap-stanford/MLAgentBench)
+- **Informative Context Only**. When an LLM call takes inputs from other agents, we should include only the information relevant to its task. Give the worker the objective, permitted evidence, expected output, and a way to check it.
+- **Suitable Model and Thinking Level**. New candidate proposals, planning, implementation, and monitoring need different levels of reasoning. I use the LLM tags below so we can change the model for a role in one place.
+- **Proactive Context Management**. We should manage the context for each LLM call before it reaches the limit. Structure the contents hierarchically. Start with a short summary and point to the complete evidence when the current judgment needs it.
+- **Memory and State Design Supporting Versatile Continual Exploration**. Store past results, decisions, and their supporting evidence so future runs can reuse what has been established. Keep this search history separate from any state that evolves within a candidate's run.
+- **Maximize the Use of Code- and Script-Based Tools**. An AI agent can investigate a complex solution. For repeated experiments, use verified code for launching, monitoring, accounting, and reporting to reduce coding-agent credit consumption.
 
-### Model defaults
+## Assumptions and conventions
 
-| Tag | Model | Reasoning effort | Role |
-| --- | --- | --- | --- |
-| Arch-Analyzer | `gpt-6.2-astra` | `ultra` | Compile-Planner |
-| Analyzer | `gpt-6.2-astra` | `max` | Search-Scheduler, Solution-Planner |
-| Power-Implementer | `gpt-6.2-astra` | `high` | Compile-Implementer |
-| Implementer | `gpt-6.2-sol` | `high` | Solution-Implementer |
-| Monitor | `gpt-6.2-sol` | `medium` | Main, Solution-Executor |
+All paths are relative to the workspace root. [Detailed paths](auto_search_design.md#detailed-paths)
 
-Resolve the profile once per crew version. Record campaign overrides and verify the host supports the selected settings. The task-solving model belongs to the variant's evaluation contract.
+- `EXP_ROOT` is `auto_explore/`. Under `<session_id>/`, keep the agreed plan, compiled crew, exploration code, state, and high-level reports. This directory should be lightweight enough to inspect the exploration.
+- `RAW_ROOT` is `raw_logs/auto_explore/`. Under `<session_id>/`, keep the complete experiment trajectories, search-agent traces, and response cache when used.
+- `TOOL_ROOT` is `tool/`. Develop shared tools here during setup. Tools used only by the current search session belong in `EXP_ROOT/<session_id>/runner/`. During bounded search, writes stay in the two approved search trees.
 
-## From idea to evidence
+## Common Memory Designs
 
-1. **Compile and preflight.** The search plan sets the objective, eligible designs, evidence, selection rule, resources, and stopping conditions. The compilation plan binds the approved revision to a specific crew, runner, and checks. Before live admission, verify host role resolution, allowed task selection, evidence isolation, all write paths, and the capabilities the plan relies on. Use offline checks first and charge any required live smoke test to the plan. The native AppWorld launcher exposes test splits and selects its own raw output root. A campaign needs a verified integration for its development partition and bounded writes. [Launcher](../../MetaWeft/experiment/appworld/launch.py) · [Blueprint requirements](auto_search_design.md#requirements)
-2. **Rank and build.** Ask the Scheduler when the queue is empty or new development evidence would change a decision. Keep one ordered queue of idea IDs with lineage and preserve useful alternative parents. Use strategy-specific state, such as MCTS statistics, when the plan selects that strategy. Use one build lane across candidates. One Planner hands one idea to one Implementer before the next candidate enters the lane. Verified independent evaluations can overlap the next build.
-3. **Admit and execute.** Before dispatch, persist a unique run identity and reserve the allowed spend, time, and capacity. Account for in-flight commitments and leave the confirmation and reporting allowance available. Enforce worker and physical provider-request limits separately, including nested chat, embeddings, and retries. Run tasks sequentially within each stream and commit both memory updates before advancing. Isolate mutable memory, simulator state, checkpoints, and outputs between streams. Record cache mode and the session cache path even for fresh `no_cache` calls. [Cache contract](../../MetaWeft/service/llm/README.md#response-cache)
-4. **Decide from development evidence.** The Scheduler can inspect only evidence released under the development protocol. The task solver sees task and environment observations and the permitted post-task scalar reward. Keep evaluator details, reference solutions, and reserved confirmation material out of its prompts and memories. Treat proxy scores and short prefixes as prioritization evidence until the plan's rule has been backtested on representative complete streams. Preserve the full-evaluation route for new mechanisms and audit a sample of rejections. [Proxy and prefix evaluation](auto_search_design.md#speed-up-evaluation)
-5. **Freeze and close.** Reserve unseen confirmation tasks before exploration. When the plan's development target or stopping condition is met, `Main` closes exploration and freezes eligible finalists, the matched reference, source, settings, task order, repetitions, feedback, and selection rule before releasing confirmation work to the runner. Repeat whole streams with fresh calls and independently initialized memories. Label repeats on inspected tasks as exposed replication. If confirmation informs a change, record the exposure and use a new unseen partition for a new confirmation claim. Report uncertainty, missing evidence, or a confirmation that could not finish. A session can close without an improvement. [Finalist freeze](templates/finalist-freeze.md) · [Prior exposed replication](../../auto_explore/20261119_v1_v2_completion_20261119T161846Z/summary.md)
+These are the critical data structures for the search process. At the compilation stage, we should settle their format with templates or existing tools so the agents can use them consistently. [Search state template](templates/search-state.md)
 
-### Decisions on interrupted or incomplete work
+### States
 
-| Observation | Next action and owner |
-| --- | --- |
-| Build check fails | `Main` retains the failed build and assigns the Implementer a bounded repair, if allowed. Check the repaired source before admitting it. When the allowance is exhausted, mark the build failed and free the lane. The hypothesis remains open. |
-| Launch times out or the coordinator restarts | The Executor reconciles the recorded run ID with the runner's process, receipts, and checkpoints. While the outcome is unknown, retain the reservation and withhold duplicate dispatch. The runner owns bounded provider retries. |
-| Stream ends early | The Executor records the actual coverage and reason. `Main` applies the approved recovery, pruning, or stopping rule. Recover a failed attempt only from a verified committed boundary for both memories. Promotion from a completed prefix starts from the declared initial state unless extension was separately verified and budgeted. [Recovery contract](../../MetaWeft/experiment/appworld/README.md#recovery) |
-| Completed stream scores poorly | The Scheduler can recommend retaining, deprioritizing, or branching from the design. A low score alone does not trigger repair or another sample. |
-| Harness or scoring defect appears | `Main` holds the affected comparisons, records the defect and any authorized harness repair, and revalidates the affected evidence. Changes to the agreed evaluation contract go to the human. |
-| Deadline or spending cutoff arrives | `Main` closes the affected admissions and applies the plan's finish-or-stop rule to active work. Reconcile actual costs and disclose any unresolved commitments in the report. |
-| A proposed action exceeds the plan | `Main` holds the affected action and gives the human the evidence, recommendation, resource effect, and permitted work that can continue. Apply an approved revision prospectively and record which runs it governs. |
+**Solution Idea** — The specifications needed to drive a detailed implementation of a solution. Record its ID, parent ideas or variants, supporting observation, hypothesized mechanism, intended changes, and comparison. An implemented idea becomes a *variant*. Each evaluation attempt of a variant is a *run* with its own ID.
 
-## Records and reporting
+**Monte Carlo tree search (MCTS) states** — Honor any search strategy and state organization specified in the plan. When the plan leaves the representation open, the Search-Scheduler can use MCTS state if tracking branches would improve an actual choice within the approved strategy. For example, visits and outcomes can help allocate the next evaluation between a promising branch and a less explored one. Record why the tree helps, what a node and an expansion represent, and how permitted evaluation evidence updates the visits and value of the affected nodes. Link nodes to stable idea or artifact IDs and preserve complementary parent references. When the archive and queue suffice, use them directly. [Search state template](templates/search-state.md) · [AIRA-dojo](https://arxiv.org/abs/2507.02554) · [ADAS](https://arxiv.org/abs/2408.08435) · [GEPA](https://arxiv.org/abs/2507.19457)
 
-An **idea** describes a mechanism and its supporting evidence. A **variant** is the implementation with its own lineage. A **run** is one identified evaluation attempt of a variant. Link a recovery to its predecessor and preserve each attempt's evidence and cost. Research memory about past ideas belongs to the search crew. A candidate's task and adaptation memories belong to its stream.
+**Queue of Solution Ideas** — An ordered list of idea IDs to work on next. The Search-Scheduler sets their priority and evaluation stage using permitted development evidence.
 
-Use paths relative to the workspace root. `auto_explore/<session_id>/` holds the approved plan, crew versions under `agents/<crew_version>/`, variants, session runner, and lightweight views. Snapshot the active instructions under `prompts/`. `Main` alone commits `state.json` and decisions and serializes updates to shared indexes across sessions. Workers return handoffs and write only their assigned artifacts. Shared tools live under `tool/` and are prepared outside bounded execution. [Path and ownership table](auto_search_design.md#detailed-paths)
+**Search State** — The queue, strategy-specific state when used, variant and run IDs, resource assignments and consumption, active jobs, goal status, and evidence links. The Search-Scheduler returns its research decision and any state changes against the revision it read. `Main` alone commits changes to `state.json`, records the author and basis of each decision, and serializes shared-index updates across sessions.
 
-Keep raw run evidence in `raw_logs/auto_explore/<session_id>/runs/<run_id>/`, search traces and accounting in the sibling `search/` directory, and the response store under `cache/`. For each operation, capture timing, model, tokens, and credit or cost coverage. Budget discovery work, repairs, retries, and reporting. Report newly incurred spend, cache reuse, and candidate operating cost separately. Carry unmeasured usage as unknown.
+### Storage
 
-Use `dash.md` for progress and `decisions.md` for choices. Open `summary.md` with the result, evidence class, and next decision. Link the performance–cost shortlist to preserved runs, including proposal and evaluation counts, matched repetitions, failures, partial coverage, negative results, uncertainties, and the stopping reason. [Human report](templates/human-report.md)
+Keep raw experiment trajectories and run snapshots in `RAW_ROOT/<session_id>/runs/<run_id>/`, search-agent traces and accounting in `search/` under the same session, and any response store in `cache/`. Record timing and applicable resource usage for each operation. For model calls include settings, token usage, and coding-agent credits or provider costs as available. Report search spending separately from the candidate's operating cost, identify any cache reuse, and mark missing measurements as unknown.
 
-## Why these choices
+Keep the compiled crews under `EXP_ROOT/<session_id>/agents/<crew_version>/` and snapshot the active instructions under `prompts/` in the session. I use `dash.md` to follow progress, `decisions.md` to see why a choice was made, and `summary.md` to review the result and the next decision. Each summary links back to the original evidence. [Human report template](templates/human-report.md)
 
-- AIRA-dojo found that search operators and selection policies interact, and that validation ranking can miss a stronger test candidate. ADAS keeps an archive of evaluated agents, and GEPA uses complementary candidates. These findings motivate recording operators, alternative parents, and frozen selection. The campaign still chooses the strategy. [AIRA-dojo](https://arxiv.org/abs/2507.02554) · [ADAS](https://arxiv.org/abs/2408.08435) · [GEPA](https://arxiv.org/abs/2507.19457)
-- AIDE distinguishes drafting, debugging, and improvement. MAST found failures in role specification, coordination, and verification. Anthropic reports duplicate work when delegated tasks were underspecified. These observations motivate an explicit build handoff and one owner per decision. [AIDE implementation](https://github.com/WecoAI/aideml/blob/main/aide/agent.py) · [MAST](https://arxiv.org/abs/2503.13657) · [Multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)
-- Human–AI interaction guidelines emphasize timely feedback and efficient correction. Here the dashboard answers “what happened?” and the decision brief identifies what the human can change and what that choice costs. [Guidelines for Human–AI Interaction](https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/)
-- Hyperband motivates staged allocation. Its results do not establish that a MetaWeft prefix predicts the benefit of later memory updates. AWS documents how timeouts can occur after a successful operation and how retries amplify load. The crew therefore calibrates early rejection and reconciles a launch before retrying it. [Hyperband](https://jmlr.org/papers/v18/16-558.html) · [AWS Builders’ Library](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+## The Agents, Roles, Configurations, Typical I/Os and Typical Tricks
 
-A dedicated failure-analysis agent and automatic crew recompilation remain [future work](future_works.md).
+---
+
+Here is the typical template for the agents.
+
+```text
+Name: The meaningful ID that other parts of the system can refer to.
+Responsibility: The functionality and scope.
+LLM spec: The model and reasoning level.
+Suggested Inputs: Useful inputs, including where to find further detail.
+Outputs: What the next agent or the human receives.
+Core concern: The design issue the agent should pay particular attention to.
+Remarks: My notes.
+```
+
+---
+
+Mapping for LLM specs
+
+Since LLMs are constantly evolving, I use a few tags for their capabilities. The agents below use these tags. Resolve the actual model and reasoning level once per crew version and record any campaign override. If the candidate uses a model, record it separately in the variant's evaluation settings.
+
+- Arch-Analyzer — GPT-6.2 Astra Ultra
+- Analyzer — GPT-6.2 Astra Max
+- Power-Implementer — GPT-6.2 Astra High
+- Implementer — GPT-6.2 Sol High
+- Monitor — GPT-6.2 Sol Medium
+
+---
+
+Typical Inputs
+
+- **Search plan** — The agreed `plan.md`. It defines the objective, search scope, starting variants, candidate generation strategy, selection rule, evaluation protocol, and resource limits. Each agent gets the view of the approved revision that its role may access. [Search Planning](auto_search_design.md#search-planning)
+
+### System Level Optimization Crews
+
+```text
+Name: Compile-Planner
+Responsibility: Combine the general auto search design and executor crews with the
+  specific search plan. Plan the actual crew and supporting tools for this session.
+LLM spec: Arch-Analyzer
+Suggested Inputs: auto_search_design.md, executor_crews.md, agreed search plan, and, when useful, previous
+  crew versions and profiling information.
+Outputs: A versioned compile-plan.md tied to the approved plan revision. Give the
+  files to produce, who uses them, and how to check their handoffs.
+Core concern: Generate reusable scripts/codes/tools wherever possible for every agent. Identify capabilities the
+  runner or host still needs before the crew can rely on them.
+Remarks: Run during setup. Use a fresh crew version for a subsequent compilation.
+```
+
+[Compile-Planner](Compile-Planner.toml) · [Compilation handoff](templates/compile-handoff.md)
+
+```text
+Name: Compile-Implementer
+Responsibility: Follow the implementation plan from Compile-Planner.
+LLM spec: Power-Implementer
+Suggested Inputs: The versioned compilation plan and its pinned search plan.
+Outputs: Main.toml, the four worker TOMLs, the bound main-start.md goal prompt,
+  the session tools, and a crew README with launch instructions and check results.
+Core concern: Verify that the primary session can launch Main and that Main can
+  dispatch each named worker and receive its result within the plan's limits.
+Remarks: Record which checks passed and which operations still need verification.
+```
+
+[Compile-Implementer](Compile-Implementer.toml) · [Tool contract](templates/tool-contract.md)
+
+### Main Harness
+
+```text
+Name: Main
+Responsibility: Dispatch workers, monitor jobs and limits, and carry out the
+  Search-Scheduler's decisions within the approved plan.
+LLM spec: Monitor
+Suggested Inputs: The goal prompt passes the pinned search plan, crew README,
+  session state, and references to runner tools, evidence, and outputs.
+Outputs: The orchestration history, dashboard, and operational closeout. Publish
+  the Scheduler's decisions and findings with their rationale and evidence links.
+Core concern: Check the revision, permissions, capacity and reserves before
+  admission. Return stale or infeasible decisions to the Scheduler with the
+  constraint. Enforce hard cutoffs and reconcile work on restart.
+Remarks: The primary session owns the goal. It launches or reconnects to the
+  named Main agent, relays human decisions, and receives Main's closing report.
+```
+
+[Main agent](templates/Main.toml) · [Goal prompt](templates/main-start.md)
+
+### Iterative Workers
+
+```text
+Name: Search-Scheduler
+Responsibility: Make research decisions under the approved search strategy.
+  Generate ideas, set priorities, promote or prune candidates, select finalists,
+  and decide when further exploration is no longer scientifically justified.
+LLM spec: Analyzer
+Suggested Inputs: For development, the plan, archive, queue, available resources
+  and permitted development evidence. Use the plan's state design and consider
+  MCTS when the representation is open and it helps select the next branch.
+Outputs: Decisions tied to the input revision, with queue or search-state
+  changes, parent IDs, rationale and evidence. Supply research recommendations
+  for human steering and the scientific findings for the closing report.
+Core concern: The queue determines where we spend the next evaluation. Use a
+  proxy or short prefix for performance rejection only under a calibrated rule.
+Remarks: Keep a route to full evaluation for new mechanisms and audit a sample
+  of rejections. A failed build leaves the underlying idea open.
+```
+
+[Search-Scheduler](templates/search-scheduler.toml) · [Proxy and prefix evaluation](auto_search_design.md#speed-up-evaluation) · [Hyperband](https://jmlr.org/papers/v18/16-558.html)
+
+```text
+Name: Solution-Planner
+Responsibility: Given a Solution Idea, generate the detailed implementation plan.
+LLM spec: Analyzer
+Suggested Inputs: The idea, its parents and their source, allowed changes,
+  and intended comparison.
+Outputs: A solution implementation plan naming the code to reuse, intended
+  changes, and offline checks that exercise the changed mechanism.
+Core concern: Reuse existing code and resources for consistency.
+Remarks: Specify which feedback each stage may use and whether the variant is a control.
+```
+
+[Solution-Planner](templates/solution-planner.toml) · [Build and run handoffs](templates/build-run-handoffs.md)
+
+```text
+Name: Solution-Implementer
+Responsibility: Implement the solution following the solution implementation plan.
+LLM spec: Implementer
+Suggested Inputs: The accepted implementation plan, parent source, and assigned
+  variant directory.
+Outputs: The entrypoint, adjacent variant descriptor, recoverable source and
+  dependencies, check results, and instructions for launching the evaluation.
+Core concern: Verify the plan's eligibility rules and identify any diagnostic
+  control. For a MetaWeft campaign, verify both specified memory pipelines.
+Remarks: Preserve failed builds before repair and verify the changed source. If the
+  repair allowance runs out, Main releases the build lane.
+```
+
+[Solution-Implementer](templates/solution-implementer.toml) · [Variant and run records](../Research_Workflow.md#variant-and-run-records) · [AIDE](https://github.com/WecoAI/aideml/blob/main/aide/agent.py)
+
+```text
+Name: Solution-Executor
+Responsibility: Launch or recover an admitted run through the verified runner.
+LLM spec: Monitor
+Suggested Inputs: The verified variant, run ID, reservation, runner invocation,
+  and evaluation protocol. For confirmation, pass the frozen reference to the runner.
+Outputs: Return the launch receipt immediately. The runner supplies completion
+  status, coverage, costs, and evidence. Report exceptions to Main.
+Core concern: Let the runner monitor long jobs. After an ambiguous launch, check
+  the durable run ID against active jobs and receipts before attempting a relaunch.
+Remarks: Preserve partial work and record why it stopped. Recover only from a
+  verified boundary that restores the evaluation position and all required state.
+```
+
+[Solution-Executor](templates/solution-executor.toml) · [Run and recovery handoffs](templates/build-run-handoffs.md) · [AWS retry guidance](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+
+## The orchestration
+
+### Pre-launch Compilation
+
+`Compile-Planner` and `Compile-Implementer` take the agreed search plan and the blueprint, then draft and build the crew in order. Bind the chosen benchmark's task selection, evaluation unit, scorer, feedback, state/reset rules and runner. Start with offline checks for the actual selection, evidence access, source snapshots, worker bindings, and output routing. Charge any required live smoke test to the plan. [Compilation entry point](compile_plan.md) · [Tool contract](templates/tool-contract.md)
+
+Pass each worker a fresh context containing the evidence it may use. The host or runner enforces access because subagents inherit parent permissions. Give the candidate only the inputs and feedback the benchmark protocol permits. Keep evaluator-only details and reference solutions outside its context and state. Set aside unseen confirmation evidence before search. [Codex subagents](https://developers.openai.com/codex/subagents/) · [MLAgentBench](https://github.com/snap-stanford/MLAgentBench)
+
+### Main
+
+I submit the compiled `main-start.md` in the primary session. It launches `Main` with the campaign inputs filled in. Based on the Search State, `Main` can
+
+- **Launch Search-Scheduler** when the queue needs work, development evidence changes, or a research decision is due. Return completed poor results, actual coverage of pruned runs, and constraints on admission. The Scheduler selects the next work and supplies its rationale. Main validates and records the decision before dispatch.
+- **Launch Solution-Planner and Solution-Implementer in a row** for one idea. For coding consistency, finish its build or bounded repair before starting another. If a harness or scoring defect affects a comparison, hold it and revalidate the evidence after an authorized repair. [Agent handoffs](https://www.anthropic.com/engineering/multi-agent-research-system) · [Multi-agent failure study](https://arxiv.org/abs/2503.13657)
+- **Launch Solution-Executor** when a verified variant is ready and resources are available. For promotion from a completed prefix, start at the declared initial state unless extension was separately verified.
+- **Close exploration** on the Scheduler's research stop or a hard cutoff in the plan. Apply the finish-or-stop rule to active work. The Scheduler selects eligible finalists from development evidence under the agreed rule. Before confirmation, Main records the freeze of finalists, reference, source, settings and matched evaluation protocol, then admits the frozen runs against the reserve. Label repetitions on inspected tasks as exposed replication. [Finalist freeze](templates/finalist-freeze.md)
+
+Independent evaluations can run in parallel with planning and implementation. The plan sets worker capacity, including Main's thread, and any physical provider-request limit covering chat, embeddings, and retries. Isolate independent evaluations. For stateful streams, preserve order and complete the required updates before advancing. For fresh model-based repetitions, disable replay. In MetaWeft, use `no_cache` and record the session cache path. [Cache contract](../../MetaWeft/service/llm/README.md#response-cache)
+
+If the agreed plan needs to change, I want the Scheduler's research recommendation and evidence together with Main's account of the effect on ongoing work. Main holds the affected action and the primary session relays my decision. Main can continue independent authorized work and records which runs an approved revision governs. [Human–AI interaction guidelines](https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/)
+
+At the end, Main dispatches a separate Search-Scheduler closeout assignment with the decision history and only the results released for reporting. The Scheduler delivers the performance–cost shortlist, interpretation, uncertainty, negative findings, evidence gaps and next research decision. Keep confirmation outcomes out of development assignments. Any later use for development requires a new unseen partition for a further confirmation claim. Main publishes the Scheduler's conclusions with the counts proposed and evaluated, actual coverage, reconciled costs, and stopping record, then returns the report to the primary session. [Human report template](templates/human-report.md)
+
+## Future Works
+
+Deferred at this version, but I want to keep these ideas for future designs. A dedicated results analyzer could help the Search-Scheduler propose new ideas. Crew profiling could also guide a later recompilation. [Future works](future_works.md)

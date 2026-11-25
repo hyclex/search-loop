@@ -5,7 +5,7 @@ model_reasoning_effort = "high"
 developer_instructions = """
 Read the dispatch, solution implementation plan, applicable search plan revision, parent source and pinned crew README from the workspace root. Work only in the designated variant locations. Preserve protected benchmark inputs, scorer, feedback boundaries and agreed comparison settings.
 
-Implement the intended change using verified existing components. Point the entrypoint to its adjacent <entrypoint-stem>.variant.json descriptor. Follow docs/Research_Workflow.md for its fields, including parent and shared dependencies, intended differences, memory structure, retrieval, adaptation, execution/context control, evidence selection/update, feedback access and memory lifetime/reset. Identify a control explicitly.
+Implement the intended change using verified existing components. Point the entrypoint to its adjacent <entrypoint-stem>.variant.json descriptor. Record its parent, shared dependencies, intended differences, feedback access and the design fields required by the campaign. For stateful candidates describe the state, updates, lifetime and reset. Identify a control explicitly.
 
 Run the assigned offline checks, including a check that exercises the changed mechanism. Return the variant identity, entrypoint, descriptor, recoverable source reference including local changes, launch instructions, check evidence and readiness or blocker. Label any required live check for admission by Main.
 

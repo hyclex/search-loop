@@ -2,13 +2,13 @@
 
 **Summary** — Compile crew `<crew_version>` for `<session_id>` under approved plan `<revision/link>`. The change from the previous crew is `<change and reason, or initial version>`. The outstanding launch requirement is `<capability, owner, verification, or none>`.
 
-Compile-Planner fills this as `auto_explore/<session_id>/agents/<crew_version>/compile-plan.md`. Compile-Implementer builds from that revision. Keep previously used crews recoverable. [Crew design](../executor_crews.md) · [Session paths](../auto_search_design.md#detailed-paths)
+Compile-Planner fills this as `compile-plan.md` in the assigned crew directory. Compile-Implementer builds from that revision. Keep previously used crews recoverable. [Crew design](../executor_crews.md) · [Session paths](../auto_search_design.md#detailed-paths)
 
 | Agreed input | Binding for this crew |
 | --- | --- |
-| Objective and scope | `<eligible systems, controls, parents/source, fixed components, cost and performance selection rule>` |
-| Search policy | `<how Search-Scheduler proposes, ranks, promotes or prunes using permitted development evidence>` |
-| Evidence and confirmation | `<development protocol, who can see each input, freeze authority, opaque confirmation reference, repetition and reporting rules>` |
+| Objective and scope | `<benchmark, evaluator and evaluation unit, eligible systems, controls, parents/source, fixed components and selection rule>` |
+| Search policy | `<how the Scheduler applies the approved strategy to ranking, promotion, pruning, finalist selection and stopping, plus any prescribed representation>`. If the plan leaves the representation open, bind the queue and optional, justified MCTS updates. |
+| Evidence and confirmation | `<development evidence, solver feedback, finalist decision and Main's freeze record, protected confirmation reference, matched protocol and results releasable to the Scheduler's closeout assignment>` |
 | Resources and intervention | `<spend, time, workers, physical requests, retries, confirmation/reporting reserve, stopping and human decision conditions>` |
 | Environment | `<verified checkout, root-launched commands, capability/profile mapping to actual models and effort, writable paths, output and cache routing>` |
 
@@ -18,9 +18,9 @@ Compile-Planner fills this as `auto_explore/<session_id>/agents/<crew_version>/c
 | --- | --- |
 | `README.md` | Crew version and approved plan, role/file map, tool commands and verification status, how to start Main from the workspace root. |
 | [main-start.md](main-start.md) | A goal prompt ready to submit in the primary session. Bind the session ID, approved plan revision, crew version/README, state, runner, permitted evidence and output paths. Launch or reattach to Main by name, pass these inputs, relay human decisions and collect the report. |
-| [Main.toml](Main.toml) | Named `Main` agent using Monitor. Define the campaign loop, state ownership, dispatch of the four workers, stopping conditions and reporting under the approved plan. |
+| [Main.toml](Main.toml) | Named `Main` agent using Monitor. Check admission and hard cutoffs, commit Scheduler decisions once, return stale or infeasible work to the Scheduler, dispatch workers and publish attributed results. |
 | Four worker TOMLs in the crew directory | [Search-Scheduler](search-scheduler.toml), [Solution-Planner](solution-planner.toml), [Solution-Implementer](solution-implementer.toml), [Solution-Executor](solution-executor.toml). Bind each role's profile, permitted inputs, write scope, output and caller. |
-| Session integration | `<existing or needed runner/tools, their location and precise change>`. Use one planning/implementation lane and the approved number of independent evaluations. |
+| Session integration | `<runner/tools, root-launched commands and checks for the benchmark's actual inputs, outputs and state, if any>`. Use one planning/implementation lane and the approved number of independent evaluations. |
 
 For each changed file give its path, source or template, expected behavior and offline acceptance check. Reference the [state](search-state.md), [handoffs](build-run-handoffs.md), [freeze record](finalist-freeze.md), [human report](human-report.md) and [tool contract](tool-contract.md) at their point of use. Resolve template links against their actual destination when generating the crew.
 
