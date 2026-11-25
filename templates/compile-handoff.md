@@ -14,12 +14,15 @@ Compile-Planner fills this as `compile-plan.md` in the assigned crew directory. 
 
 ### Build instructions
 
+Configure the launcher's default for the primary dialog, named Main and all four worker roles to **Approve for me** on both start and resume, independently of the operator's personal settings. On the pinned Codex CLI, pass `--approve-for-me` as the sole approval/sandbox flag. It selects `approvals_reviewer = "auto_review"`, `approval_policy = "on-request"` and the `workspace-write` sandbox. Apply narrower role-specific tool and filesystem restrictions. On reattachment, ensure each existing thread uses automatic review on its next turn. Changes to the approved plan or limits still go through human steering.
+
 | Output | What Compile-Implementer must supply |
 | --- | --- |
 | `README.md` | Crew version and approved plan, role/file map, tool commands and verification status, how to start Main from the workspace root. |
 | [main-start.md](main-start.md) | A goal prompt ready to submit in the primary session. Bind the session ID, approved plan revision, crew version/README, state, runner, permitted evidence and output paths. Launch or reattach to Main by name, pass these inputs, relay human decisions and collect the report. |
 | [Main.toml](Main.toml) | Named `Main` agent using Monitor. Check admission and hard cutoffs, commit Scheduler decisions once, return stale or infeasible work to the Scheduler, dispatch workers and publish attributed results. |
 | Four worker TOMLs in the crew directory | [Search-Scheduler](search-scheduler.toml), [Solution-Planner](solution-planner.toml), [Solution-Implementer](solution-implementer.toml), [Solution-Executor](solution-executor.toml). Bind each role's profile, permitted inputs, write scope, output and caller. |
+| `dash.md` | Generate the [live dashboard](human-report.md#live-dashboard) from coordinator state, accounting and permitted run evidence. Refresh it through Main's decision and reconciliation paths. |
 | Session integration | `<runner/tools, root-launched commands and checks for the benchmark's actual inputs, outputs and state, if any>`. Use one planning/implementation lane and the approved number of independent evaluations. |
 
 For each changed file give its path, source or template, expected behavior and offline acceptance check. Reference the [state](search-state.md), [handoffs](build-run-handoffs.md), [freeze record](finalist-freeze.md), [human report](human-report.md) and [tool contract](tool-contract.md) at their point of use. Resolve template links against their actual destination when generating the crew.

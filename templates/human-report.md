@@ -4,6 +4,18 @@
 
 Search-Scheduler authors research decisions, steering recommendations and the scientific closeout. Main supplies verified progress and resource figures, relays the brief through the primary session and records the decision with its author. Main keeps `auto_explore/<session_id>/dash.md` current, records decisions in `decisions.md` and publishes the closeout in `summary.md`. Preserve prior report versions under the session's raw search records. [Reporting and paths](../auto_search_design.md#logs)
 
+### Live dashboard
+
+Open `dash.md` with the latest observation time, current phase, latest measured finding and next action or blocker. While a comparison is pending, name the candidates and the evidence still needed. Refresh the view whenever Main commits a decision or reconciles new coverage, measurements, costs or failures, including during long-running evaluations.
+
+| Candidate / comparator and change tested | Stage / seed or repetition | Run status | Completed / planned evaluations | Latest permitted metric and evidence |
+| --- | --- | --- | --- | --- |
+| Each active run and the completed or failed runs relevant to the current comparison | Protocol stage and stream ID | Running, complete, failed or other recorded disposition | Observed coverage as of the latest receipt | Value with units and denominator where applicable, or pending. Link to the permitted source. |
+
+Label partial results and compare candidates only over matched evidence. For example, 5/39 evaluations completed for one candidate and 2/39 for another report progress. A performance comparison needs measurements on shared evaluation units under the same protocol. Show confirmation outcomes only after their authorized release.
+
+Below the table, give the latest Scheduler decision and rationale, the next queued comparison, and a link to `decisions.md`. Show incurred spend and outstanding commitments against the cap, any unknown charges, and the deadline. Use the plan's units and link to the permitted accounting evidence.
+
 ### Steering
 
 | Prompt | Fill when a human decision is needed |
