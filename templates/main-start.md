@@ -1,6 +1,6 @@
 # Run the approved search
 
-<!-- Compile-Implementer: bind each placeholder, add any campaign-specific input references Main needs, and remove this comment. The generated file is the complete goal prompt. -->
+<!-- Compile-Implementer: bind each placeholder, add any campaign-specific input references Main needs, and remove this comment. The generated file is the goal text submitted automatically by the versioned Python launcher. -->
 
 Create or resume the goal of completing session `<session_id>` under approved plan revision `<plan_revision>`, including its planned confirmation, stopping decision and report.
 

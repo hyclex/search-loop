@@ -1,7 +1,5 @@
 # The Executor Crews
 
-Given an agreed search plan, two compiler agents prepare the crew. I submit the generated goal prompt to launch `Main`. The Search-Scheduler decides which ideas to pursue and delivers the research findings. Main monitors the campaign, dispatches the agreed work, and relays those findings with the execution record. The plan binds the crew to the benchmark and its evaluation protocol. [Auto search design](auto_search_design.md) · [Quick start](README.md)
-
 ## A Few Principles
 
 These are my thoughts on how to reduce the token cost and improve the overall reliability.
@@ -36,7 +34,7 @@ These are the critical data structures for the search process. At the compilatio
 
 ### Storage
 
-Keep raw experiment trajectories and run snapshots in `RAW_ROOT/<session_id>/runs/<run_id>/`, search-agent traces and accounting in `search/` under the same session, and any response store in `cache/`. Record timing and applicable resource usage for each operation. For model calls include settings, token usage, and coding-agent credits or provider costs as available. Report search spending separately from the candidate's operating cost, identify any cache reuse, and mark missing measurements as unknown.
+Keep raw experiment trajectories and run snapshots in `RAW_ROOT/<session_id>/runs/<run_id>/`, search-agent traces and accounting in `search/` under the same session, and any response store in `cache/`. The trusted host records Main as the profile root and passes operation identity through every nested dispatch. Link retained run evidence for candidate calls and preserve its access scope. [Profiling contract](auto_search_design.md#profiling-and-detailed-logging-for-system-improvement)
 
 Keep the compiled crews under `EXP_ROOT/<session_id>/agents/<crew_version>/` and snapshot the active instructions under `prompts/` in the session. I use `dash.md` to follow progress, `decisions.md` to see why a choice was made, and `summary.md` to review the result and the next decision. Each summary links back to the original evidence. [Human report template](templates/human-report.md)
 
@@ -97,7 +95,7 @@ Name: Compile-Implementer
 Responsibility: Follow the implementation plan from Compile-Planner.
 LLM spec: Power-Implementer
 Suggested Inputs: The versioned compilation plan and its pinned search plan.
-Outputs: Main.toml, the four worker TOMLs, the bound main-start.md goal prompt,
+Outputs: Main.toml, the four worker TOMLs, the versioned Python launcher, its host binding and bound main-start.md goal,
   the session tools, and a crew README with launch instructions and check results.
 Core concern: Verify that the primary session can launch Main and that Main can
   dispatch each named worker and receive its result within the plan's limits.
@@ -204,7 +202,7 @@ Pass each worker a fresh context containing the evidence it may use. The host or
 
 ### Main
 
-I submit the compiled `main-start.md` in the primary session. It launches `Main` with the campaign inputs filled in. Based on the Search State, `Main` can
+I run the Python start command from the crew README. The launcher submits the compiled goal to the registered primary, which launches `Main` with the campaign inputs filled in. Based on the Search State, `Main` can
 
 - **Launch Search-Scheduler** when the queue needs work, development evidence changes, or a research decision is due. Return completed poor results, actual coverage of pruned runs, and constraints on admission. The Scheduler selects the next work and supplies its rationale. Main validates and records the decision before dispatch.
 - **Launch Solution-Planner and Solution-Implementer in a row** for one idea. For coding consistency, finish its build or bounded repair before starting another. If a harness or scoring defect affects a comparison, hold it and revalidate the evidence after an authorized repair. [Agent handoffs](https://www.anthropic.com/engineering/multi-agent-research-system) · [Multi-agent failure study](https://arxiv.org/abs/2503.13657)

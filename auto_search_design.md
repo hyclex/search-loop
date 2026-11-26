@@ -1,7 +1,5 @@
 # Auto Search Design
 
-The human approves a search plan for a candidate artifact and a benchmark. Within that plan, the Search-Scheduler decides which candidates to explore and delivers the research conclusions. Main monitors resources, dispatches the work, and publishes the decisions and evidence. The plan supplies the benchmark's evaluator, allowed feedback, evaluation unit and resource limits. [Executor crews](executor_crews.md)
-
 ## Introduction
 
 Fundamentally, people have goals they want to achieve. We want to use scientific approaches to improve the process of finding valid, high-quality solutions. We can characterize this problem using $G0$ and $G1$ below.
@@ -154,9 +152,22 @@ Run independent candidates, cases or independently initialized streams in parall
 
 ### Profiling and Detailed Logging for System Improvement
 
-Treat the overall system design as a process of continual improvement rather than a one-time effort. Use consistent rules or scripts to record the timing and performance of the system itself. Typical items to log include:
+Each compiled crew pins the [shared recorder](templates/harness_profile.py). Its trusted host records Main and all work Main controls in `raw_logs/auto_explore/<session_id>/search/profile.sqlite3`. Propagate the parent operation ID across every dispatch, including nested agents, tools, runner jobs, and future compiler calls. Capture Main's own turns and actions. Use the same contract for new actors and stages. The host owns the profile and limits raw replay to authorized readers. Workers receive only their permitted evidence views.
 
-- Record timing and applicable resource usage for each operation. For model calls, record model settings, token usage and coding-agent credits or provider charges. Attribute calls made by the candidate to its operating cost.
+#### Profile v1
+
+The host opens `Recorder(path)` in the existing raw search directory. Call `start(operation_id, at, **data)` before dispatch and `finish(operation_id, at, **data)` when the outcome is observed. For native host activity, ingest ordered observations with their original identities and times. Each call commits one event. Use a durable, session-unique operation ID for each attempt and keep the original UTC timestamp and data on redelivery. After restart reconcile unfinished work with its source. A retry gets a new ID and links to the previous attempt.
+
+| Event | Required data and meaning |
+| --- | --- |
+| Start | `session`, `crew` and `plan` identify the session and exact active revisions. Supply `parent`, `retry_of` (null when absent), actual `actor`, `stage`, operation `kind`, I/O capture `source`, cost `owner` (`search` or `candidate`), and `input`. The single root uses kind `main`. Use `agent_turn` for a host turn and `model_call` for an observed model request, including each physical retry. Both require `model` and `settings`. Other kinds and all actor and stage names are open. |
+| Finish | Supply `status` (`succeeded`, `failed`, or `cancelled`), observed `output`, and `metrics`. An unmatched start is unfinished. Preserve failure evidence and elapsed time even when usage is missing. |
+| Evidence | Each input, output, model and settings object contains one of `{"inline": <JSON>}`, `{"ref": "<durable reference>"}`, or `{"unavailable": "<reason>"}`. Preserve the actual ordered messages, tool arguments, and returned content at the indicated boundary. Use sources such as `host_turn`, `tool`, `assignment` and `provider`. Explain withheld or unobservable content. Resolve file references relative to the raw session directory and retain the identified content and its access restrictions across resume. |
+| Measurements | Model calls and turns report `input_tokens`, `output_tokens`, `credits`, and `provider_charge`. Each measurement contains either an `unavailable` reason or a numeric `value`, `unit` and `scope`. Use `tokens`, `credits` or an uppercase three-letter currency code for these units. Use `operation` for an attributable measurement, `inclusive` for a rollup, and `account` for an account observation such as weekly quota remaining. For weekly quota remaining, use `weekly_quota_remaining` with unit `percent` when reported as a percentage. Record `cached_input_tokens` when measured and mark completed-response replay with `cache_hit: true` in the finish data. |
+
+Use `events(path)` for read-only replay. It yields `seq`, `operation_id`, `phase`, `at` and `data` in committed observation order. Join start and finish by operation ID for stage navigation and durations. Compute session elapsed time from the root. For spending, count each physical charge once, group by owner and unit, and show measured coverage. Keep inclusive totals and account observations out of per-operation sums. If two sources observe the same charge, designate one as its accounting source.
+
+The SQLite `user_version` identifies the format. Extend v1 with optional fields. Preserve v1 replay against the [frozen fixture](tests/fixtures/harness_profile_v1.sql) when introducing a new version. Pre-standard sessions keep their native evidence. Validate a profile from the workspace root with `python3 docs/auto_search_designs/templates/harness_profile.py validate <profile.sqlite3>`. Validation checks recorded events and reports unfinished operations. The [compile readiness check](compile_plan.md) verifies capture coverage against an independent observation of the harness.
 
 ## Logs
 
