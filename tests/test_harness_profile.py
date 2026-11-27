@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "templates"))
+sys.path.insert(0, str(HERE.parent / "artifacts" / "runtime"))
 from harness_profile import Recorder, events, validate
 
 

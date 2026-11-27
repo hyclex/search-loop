@@ -35,11 +35,9 @@ Each campaign defines the candidate artifact, eligible designs, controls, and be
 
 Maintain a shortlist of promising performance–cost tradeoffs. Each search plan specifies the metric or constraint that guides selection from this frontier. Track discovery spending separately from the cost of operating a candidate. Treat the frontier as provisional when measurements are noisy, and report the best observed designs within the explored scope and budget.
 
-### MetaWeft campaign profile
+### Campaign settings
 
-In a MetaWeft campaign, the artifact $A$ learns how to adapt across an ordered task stream. Evaluation can be slow and noisy, and retrieval, adaptation, and post-task updates are interdependent. Compare cumulative task reward and total operating cost over the declared stream, including retrieval, adaptation, execution, updates, embeddings, and retries. Record task order, initial memories, reset boundaries and information available at each stage. [Project proposal](../../refs/Meta_skill_Library.pdf)
-
-Eligible MetaWeft designs must preserve separate task and adaptation memories, each with its own preparation and post-task update pipeline, as described in the [concrete design](../designs/ACE_adapt_ReMe_task_design.md). Their representations, retrieval, adaptation, evidence selection, updates, and execution/context policies remain open within the declared search scope. Reference baselines and diagnostic ablations may disable components; they are controls rather than eligible final designs.
+Read the selected settings file alongside this design. It binds the workspace roots, role capabilities, framework requirements and benchmark protocol. See the [settings example](../settings.example.toml). Record campaign-specific choices in the approved plan.
 
 ## Preliminaries
 
@@ -81,7 +79,7 @@ The plan also specifies other important information:
     - Total search spending and time limits, available resources, worker concurrency, applicable provider-request and retry limits, and an allowance reserved for confirmation and reporting.
     - Stopping conditions, expected outputs, and decisions that would require changing the agreed scope or protocol.
 
-Numerical budgets, task partitions, repetition counts, models, and thresholds belong in each concrete plan. Follow [Research Workflow](../Research_Workflow.md) for variant descriptors, run provenance, and experimental integrity. Record plan revisions and which subsequent runs they govern.
+Numerical budgets, task partitions, repetition counts, candidate models, and thresholds belong in each concrete plan. Record plan revisions and which subsequent runs they govern.
 
 ### Auto Search
 
@@ -102,7 +100,7 @@ Execution proceeds autonomously within the agreed boundaries, including routine 
 
 **Separate exploration from confirmation:** Repeated search on the same tasks can [overfit the evaluation](https://jmlr.org/papers/v11/cawley10a.html). Reserve unseen confirmation tasks before search and keep them outside development. Fix the selected designs and evaluation settings before confirmation. If its results guide further changes, they become development evidence and we need new confirmation tasks. Fresh runs on previously inspected tasks do not restore their unseen status.
 
-**Control feedback access.** The candidate receives the observations and feedback specified by the benchmark protocol. Keep evaluator-only information outside its context and state. For a MetaWeft campaign, this permits task/environment observations and the declared post-task scalar reward, with memory evolving under the frozen design. Proposal and build assignments receive only permitted development evidence. Give the Scheduler released confirmation summaries only in its separate closeout assignment.
+**Control feedback access.** The candidate receives the observations and feedback specified by the benchmark protocol. Keep evaluator-only information outside its context and state. Proposal and build assignments receive only permitted development evidence. Give the Scheduler released confirmation summaries only in its separate closeout assignment.
 
 **Repeat matched evaluations.** Match task selection, scorer, feedback, initialization and budgets except for the intended differences. Use the plan's unit of replication and report uncertainty for noisy measurements. For independent cases this can be a matched case set. For evolving-memory systems, repeat whole ordered streams with fresh calls and independently initialized memory. Once we find promising systems, use matched ablations to investigate which mechanisms explain the gains.
 
@@ -130,13 +128,11 @@ Maintain a small archive rather than always branching from the latest winner. [G
 
 We can combine human insights and AI suggestions to develop the search plan. Use literature and open-source projects to propose mechanisms, with links explaining which ideas are borrowed and which conclusions remain hypotheses. Check the closest related work for promising directions before investing heavily in publication claims.
 
-For example, [MemSkill](https://arxiv.org/abs/2602.02474) evolves skills for constructing and updating memory. MetaWeft's focus on learning how to adapt retrieved task knowledge needs a precise comparison with such work. Distinguish similarities in terminology from differences in the learning target, feedback, and evaluation setting.
-
 ### Token Efficiency
 
 - Whenever possible, create reusable code or scripts for tests instead of relying on AI to generate and run them on the fly.
 - Match models and reasoning effort to the work. Use more capable models for difficult analysis and design, and cheaper models for routine work when checks establish adequate quality. Record changes to models inside the evaluated candidate as experimental changes.
-- Use exact-response caching for debugging or repeated design checks when appropriate. For fresh stochastic repetitions, disable replay. Campaigns using the MetaWeft LLM service use its default `no_cache` and record the mode and session path. [Cache contract](../../MetaWeft/service/llm/README.md#response-cache)
+- Use exact-response caching for debugging or repeated design checks when appropriate. For fresh stochastic repetitions, disable replay. Record the mode and store location when caching is used.
 
 ### Execution Budgets and Recovery
 
@@ -144,7 +140,7 @@ Use reusable tools to enforce spending, deadlines, worker capacity, and applicab
 
 Separate implementation errors, infrastructure failures, completed poor results, and deliberate pruning. Preserve failed attempts before repair, and verify changed implementations before comparing them. [AIDE's search implementation](https://github.com/WecoAI/aideml/blob/main/aide/agent.py) distinguishes drafting, debugging, and improvement and bounds debugging depth; this is a useful pattern for preventing unbounded repair loops.
 
-Resume only through a validated path that restores the evaluation position and all state required by the chosen protocol. For MetaWeft this includes both memories at the same committed task boundary. Link attempts and retain their total costs. Stop admitting work when it would exhaust the reserved allowance or exceed the deadline, and finish or stop active work according to the plan while preserving evidence. A stopped or incomplete evaluation must remain visibly distinct from a completed evaluation containing unsolved tasks.
+Resume only through a validated path that restores the evaluation position and all state required by the chosen protocol. Link attempts and retain their total costs. Stop admitting work when it would exhaust the reserved allowance or exceed the deadline, and finish or stop active work according to the plan while preserving evidence. A stopped or incomplete evaluation must remain visibly distinct from a completed evaluation containing unsolved tasks.
 
 ### Parallel Computation
 
@@ -152,7 +148,7 @@ Run independent candidates, cases or independently initialized streams in parall
 
 ### Profiling and Detailed Logging for System Improvement
 
-Each compiled crew pins the [shared recorder](templates/harness_profile.py). Its trusted host records Main and all work Main controls in `raw_logs/auto_explore/<session_id>/search/profile.sqlite3`. Propagate the parent operation ID across every dispatch, including nested agents, tools, runner jobs, and future compiler calls. Capture Main's own turns and actions. Use the same contract for new actors and stages. The host owns the profile and limits raw replay to authorized readers. Workers receive only their permitted evidence views.
+Each compiled crew pins the [shared recorder](../artifacts/runtime/harness_profile.py). Its trusted host records Main and all work Main controls in `<RAW_ROOT>/<session_id>/search/profile.sqlite3`. Propagate the parent operation ID across every dispatch, including nested agents, tools, runner jobs, and future compiler calls. Capture Main's own turns and actions. Use the same contract for new actors and stages. The host owns the profile and limits raw replay to authorized readers. Workers receive only their permitted evidence views.
 
 #### Profile v1
 
@@ -167,12 +163,12 @@ The host opens `Recorder(path)` in the existing raw search directory. Call `star
 
 Use `events(path)` for read-only replay. It yields `seq`, `operation_id`, `phase`, `at` and `data` in committed observation order. Join start and finish by operation ID for stage navigation and durations. Compute session elapsed time from the root. For spending, count each physical charge once, group by owner and unit, and show measured coverage. Keep inclusive totals and account observations out of per-operation sums. If two sources observe the same charge, designate one as its accounting source.
 
-The SQLite `user_version` identifies the format. Extend v1 with optional fields. Preserve v1 replay against the [frozen fixture](tests/fixtures/harness_profile_v1.sql) when introducing a new version. Pre-standard sessions keep their native evidence. Validate a profile from the workspace root with `python3 docs/auto_search_designs/templates/harness_profile.py validate <profile.sqlite3>`. Validation checks recorded events and reports unfinished operations. The [compile readiness check](compile_plan.md) verifies capture coverage against an independent observation of the harness.
+The SQLite `user_version` identifies the format. Extend v1 with optional fields. Preserve v1 replay against the [frozen fixture](../tests/fixtures/harness_profile_v1.sql) when introducing a new version. Pre-standard sessions keep their native evidence. Validate a profile from the workspace root with `python3 <SEARCH_LOOP_ROOT>/artifacts/runtime/harness_profile.py validate <profile.sqlite3>`. Validation checks recorded events and reports unfinished operations. The [compile readiness check](../artifacts/compile/compile_plan.md) verifies capture coverage against an independent observation of the harness.
 
 ## Logs
 
 - Preserve search trajectories and benchmark trajectories separately, with links between proposals, variants, runs, prompts, and decisions.
-- Preserve an adjacent variant descriptor and recoverable run snapshots, including source dependencies, resolved settings, task selection, and any order or state relevant to the evaluation. [Research Workflow](../Research_Workflow.md#variant-and-run-records)
+- Preserve an adjacent variant descriptor and recoverable run snapshots, including source dependencies, resolved settings, task selection, and any order or state relevant to the evaluation.
 - Generate measurements and dashboards from preserved run artifacts. Show coverage, completion, failures or degradation, repetitions, uncertainty, protocol identity, and cost coverage alongside scores. Report how many variants were proposed and evaluated, distinguish discovery maxima from confirmation results, and retain negative findings.
 - Record observations, interpretations, limitations, and next actions separately. Preserve why an idea was rejected and under which conditions, so later agents can decide whether new evidence justifies revisiting it.
 - Maintain hierarchical summaries linking to original evidence, the performance–cost shortlist, and remaining ideas. Keep prior report versions and record the stopping reason and outstanding evidence gaps.
@@ -183,28 +179,28 @@ All paths below are relative to the workspace root, from which commands are laun
 
 | Path | Responsibility |
 | --- | --- |
-| `docs/auto_search_prompts/<session_id>/` | Outer-loop prompts and planning exchanges, prepared outside bounded search execution. |
-| `auto_explore/<session_id>/plan.md` | The agreed search plan. Preserve approved revisions and their applicability rather than silently changing the basis of earlier runs. |
-| `auto_explore/<session_id>/state.json` | Main's record of the Scheduler's queue and optional strategy state, variant/run identities, lineage, status, and authoritative evidence links. |
-| `auto_explore/<session_id>/decisions.md` | Scheduler-authored research decisions, observations, interpretations, limitations and next actions. Main records their source and any human steering. |
-| `auto_explore/<session_id>/prompts/` | Snapshots of the prompts, skills, and agent instructions used for search. |
-| `auto_explore/<session_id>/variants/<variant_id>/` | Candidate implementation, entrypoint, and adjacent `<entrypoint-stem>.variant.json` descriptor, including parent and shared dependencies. |
-| `auto_explore/<session_id>/runner/` | Session-specific orchestration and evaluation integration. |
-| `auto_explore/<session_id>/dash.md` and `auto_explore/<session_id>/summary.md` | Generated session views referencing run evidence and decision records. |
-| `raw_logs/auto_explore/<session_id>/runs/<run_id>/` | Raw run evidence, recoverable source/configuration snapshots, task selection, applicable order, state and checkpoints, and official evaluations. |
-| `raw_logs/auto_explore/<session_id>/search/` | Search-agent traces, execution records, budget accounting, and archived setup/report versions. |
-| `raw_logs/auto_explore/<session_id>/cache/llm.sqlite3` | Session-local response store for campaigns using the workspace LLM service. Record the resolved mode and path for those runs. |
-| `auto_explore/index.json` | Generated cross-session index linking sessions, variants, and runs to authoritative evidence. Any displayed metrics derive from those artifacts. |
-| `auto_explore/to_explore.json` | Coordinator-maintained ideas, rationale, status, and lineage. Generate `auto_explore/to_explore.md` from it. |
-| `auto_explore/summary.md` | Generated cross-session overview of explored ideas, performance–cost alternatives, evidence limits, and links to details. |
+| `<PROMPT_ROOT>/<session_id>/` | Outer-loop prompts and planning exchanges, prepared outside bounded search execution. |
+| `<EXP_ROOT>/<session_id>/plan.md` | The agreed search plan. Preserve approved revisions and their applicability rather than silently changing the basis of earlier runs. |
+| `<EXP_ROOT>/<session_id>/state.json` | Main's record of the Scheduler's queue and optional strategy state, variant/run identities, lineage, status, and authoritative evidence links. |
+| `<EXP_ROOT>/<session_id>/decisions.md` | Scheduler-authored research decisions, observations, interpretations, limitations and next actions. Main records their source and any human steering. |
+| `<EXP_ROOT>/<session_id>/prompts/` | Snapshots of the prompts, skills, and agent instructions used for search. |
+| `<EXP_ROOT>/<session_id>/variants/<variant_id>/` | Candidate implementation, entrypoint, and adjacent `<entrypoint-stem>.variant.json` descriptor, including parent and shared dependencies. |
+| `<EXP_ROOT>/<session_id>/runner/` | Session-specific orchestration and evaluation integration. |
+| `<EXP_ROOT>/<session_id>/dash.md` and `<EXP_ROOT>/<session_id>/summary.md` | Generated session views referencing run evidence and decision records. |
+| `<RAW_ROOT>/<session_id>/runs/<run_id>/` | Raw run evidence, recoverable source/configuration snapshots, task selection, applicable order, state and checkpoints, and official evaluations. |
+| `<RAW_ROOT>/<session_id>/search/` | Search-agent traces, execution records, budget accounting, and archived setup/report versions. |
+| `<RAW_ROOT>/<session_id>/cache/` | Session-local response storage when the project uses caching. Record the selected mode and store path. |
+| `<EXP_ROOT>/index.json` | Generated cross-session index linking sessions, variants, and runs to authoritative evidence. Any displayed metrics derive from those artifacts. |
+| `<EXP_ROOT>/to_explore.json` | Coordinator-maintained ideas, rationale, status, and lineage. Generate `<EXP_ROOT>/to_explore.md` from it. |
+| `<EXP_ROOT>/summary.md` | Generated cross-session overview of explored ideas, performance–cost alternatives, evidence limits, and links to details. |
 
 Main alone commits shared session state and publishes shared indexes. Candidate workers write only to their assigned variant/run locations and any configured session response store. Serialize shared-index updates across concurrent sessions. This avoids competing edits and keeps copied summary metrics subordinate to their original evidence.
 
 ### Requirements
 
-- During automated search execution, filesystem writes stay within `auto_explore/` or `raw_logs/auto_explore/`, respecting the ownership above. Treat all other directories as read-only. Outer-loop prompt preparation occurs before this bounded stage; the search uses its copied setup.
-- Session-local dashboards explicitly specialize the repository's general `res/` reporting convention. Develop shared workspace utilities in `tool/` outside bounded search execution; session-only runner code belongs with its session. This blueprint does not require relocating historical code or reports.
+- During automated search execution, filesystem writes stay within `<EXP_ROOT>/` or `<RAW_ROOT>/`, respecting the ownership above. Treat all other directories as read-only. Outer-loop prompt preparation occurs before this bounded stage; the search uses its copied setup.
+- Develop shared utilities under `<TOOL_ROOT>/` during setup. Session-only runner code belongs with its session. This blueprint does not require relocating historical code or reports.
 - Keep benchmark inputs, scorers, confirmation evidence, and the agreed evaluation contract protected from candidate modification, even when copied inside an allowed tree. Record harness repairs and revalidate affected comparisons; changing the evaluator must not silently improve a candidate's score.
 - Verify that the chosen runner routes native outputs, temporary files, runtime caches and reports into the approved trees while preserving benchmark behavior and source snapshots. Supply a session-local integration if required.
-- When using the MetaWeft LLM service, override the response-cache path with the session-local path above, even in `no_cache` mode, which still stores responses. Isolate mutable memory and database namespaces between independent runs where applicable.
+- Route any mutable response store to the configured session location. Isolate mutable state between independent runs.
 - Verify the planned development selection, protected confirmation access, output routing and any recovery or continuation capabilities needed from the benchmark runner. Complete applicable offline and budgeted live preflight checks before relying on them for search.

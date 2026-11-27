@@ -2,7 +2,7 @@
 
 **Summary** — Compile crew `<crew_version>` for `<session_id>` under approved plan `<revision/link>`. The change from the previous crew is `<change and reason, or initial version>`. The outstanding launch requirement is `<capability, owner, verification, or none>`.
 
-Compile-Planner fills this as `compile-plan.md` in the assigned crew directory. Compile-Implementer builds from that revision. Keep previously used crews recoverable. [Crew design](../executor_crews.md) · [Session paths](../auto_search_design.md#detailed-paths)
+Compile-Planner fills this as `compile-plan.md` in the assigned crew directory. Compile-Implementer builds from that revision. Keep previously used crews recoverable. [Crew design](../../docs/executor_crews.md) · [Session paths](../../docs/auto_search_design.md#detailed-paths)
 
 | Agreed input | Binding for this crew |
 | --- | --- |
@@ -10,6 +10,7 @@ Compile-Planner fills this as `compile-plan.md` in the assigned crew directory. 
 | Search policy | `<how the Scheduler applies the approved strategy to ranking, promotion, pruning, finalist selection and stopping, plus any prescribed representation>`. If the plan leaves the representation open, bind the queue and optional, justified MCTS updates. |
 | Evidence and confirmation | `<development evidence, solver feedback, finalist decision and Main's freeze record, protected confirmation reference, matched protocol and results releasable to the Scheduler's closeout assignment>` |
 | Resources and intervention | `<spend, time, workers, physical requests, retries, confirmation/reporting reserve, stopping and human decision conditions>` |
+| Pinned settings | `<source path, SHA-256 and crew-local bindings/settings.toml>` |
 | Environment | `<verified checkout, root-launched commands, capability/profile mapping to actual models and effort, writable paths, output and cache routing>` |
 
 ### Build instructions
@@ -19,17 +20,17 @@ Configure the launcher's default for the primary dialog, named Main and all four
 | Output | What Compile-Implementer must supply |
 | --- | --- |
 | `README.md` | Crew version and approved plan, role/file map, tool commands and verification status, exact workspace-root commands `python3 -B <crew_dir>/host/launch.py start` and `python3 -B <crew_dir>/host/launch.py resume` with the actual crew path filled in. |
-| `host/launch.py` | Copy the [Python launcher](launch.py) verbatim. Deliver the sibling `campaign_host.py` binding described below. |
-| [main-start.md](main-start.md) | Bound goal text the launcher submits to the primary. Bind the session ID, approved plan revision, crew version/README, state, runner, permitted evidence and output paths. Launch or reattach to Main by name, pass these inputs, relay human decisions and collect the report. |
-| [Main.toml](Main.toml) | Named `Main` agent using Monitor. Check admission and hard cutoffs, commit Scheduler decisions once, return stale or infeasible work to the Scheduler, dispatch workers and publish attributed results. |
-| Four worker TOMLs in the crew directory | [Search-Scheduler](search-scheduler.toml), [Solution-Planner](solution-planner.toml), [Solution-Implementer](solution-implementer.toml), [Solution-Executor](solution-executor.toml). Bind each role's profile, permitted inputs, write scope, output and caller. |
+| `host/launch.py` | Copy the [Python launcher](../runtime/launch.py) verbatim. Deliver the sibling `campaign_host.py` binding described below. |
+| [main-start.md](../prompts/main-start.md) | Bound goal text the launcher submits to the primary. Bind the session ID, approved plan revision, crew version/README, state, runner, permitted evidence and output paths. Launch or reattach to Main by name, pass these inputs, relay human decisions and collect the report. |
+| [Main.toml](../agents/Main.toml) | Named `Main` agent using Monitor. Check admission and hard cutoffs, commit Scheduler decisions once, return stale or infeasible work to the Scheduler, dispatch workers and publish attributed results. |
+| Four worker TOMLs in the crew directory | [Search-Scheduler](../agents/search-scheduler.toml), [Solution-Planner](../agents/solution-planner.toml), [Solution-Implementer](../agents/solution-implementer.toml), [Solution-Executor](../agents/solution-executor.toml). Bind each role's profile, permitted inputs, write scope, output and caller. |
 | `dash.md` | Generate the [live dashboard](human-report.md#live-dashboard) from coordinator state, accounting and permitted run evidence. Refresh it through Main's decision and reconciliation paths. |
 | Session integration | `<runner/tools, root-launched commands and checks for the benchmark's actual inputs, outputs and state, if any>`. Use one planning/implementation lane and the approved number of independent evaluations. |
-| Harness profile | Pin a byte-identical copy of the [recorder](harness_profile.py) in the crew and record its digest, profile path and validation command in the README. Bind the generated host and runner to the [profiling contract](../auto_search_design.md#profiling-and-detailed-logging-for-system-improvement). List each observation source, the I/O and measurements it exposes, and any gaps. |
+| Harness profile | Pin a byte-identical copy of the [recorder](../runtime/harness_profile.py) in the crew and record its digest, profile path and validation command in the README. Bind the generated host and runner to the [profiling contract](../../docs/auto_search_design.md#profiling-and-detailed-logging-for-system-improvement). List each observation source, the I/O and measurements it exposes, and any gaps. |
 
 Implement `verify_binding(crew)` to verify the pinned release and registered host from the workspace root, raising on failure. It runs for every action and leaves campaign state untouched. Implement `open_primary(crew, action, goal)` to enforce readiness before activation and open the verified interactive host. On first start, durably record the primary identity, crew and original start time and submit the supplied goal automatically. Serialize activation so repeated starts and resumes recover the same primary, goal and clock. Resume with no receipt must fail clearly. Return the host exit code. Exercise the generated binding through the launcher in the isolated readiness checks.
 
-Start recording at Main's host entrypoint. Propagate stable parent and attempt IDs through the actual dispatch and collection paths, including background jobs and new role names. For delegated processes, return observations to the trusted recorder or ingest their durable native evidence. Preserve source IDs across resume. Keep the raw profile, payloads and protected references outside development workers' readable paths. Verify the generated bindings with the profiling check in [compile readiness](../compile_plan.md).
+Start recording at Main's host entrypoint. Propagate stable parent and attempt IDs through the actual dispatch and collection paths, including background jobs and new role names. For delegated processes, return observations to the trusted recorder or ingest their durable native evidence. Preserve source IDs across resume. Keep the raw profile, payloads and protected references outside development workers' readable paths. Verify the generated bindings with the profiling check in [compile readiness](../compile/compile_plan.md).
 
 For each changed file give its path, source or template, expected behavior and offline acceptance check. Reference the [state](search-state.md), [handoffs](build-run-handoffs.md), [freeze record](finalist-freeze.md), [human report](human-report.md) and [tool contract](tool-contract.md) at their point of use. Resolve template links against their actual destination when generating the crew.
 

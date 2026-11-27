@@ -8,7 +8,7 @@ From the workspace root, launch the named `Main` agent bound to `<crew_dir>/Main
 
 - **Approved plan and limits** — `<pinned_plan_path>`, revision `<plan_revision>`.
 - **Crew, runner, tool bindings and preflight evidence** — crew version `<crew_version>`, `<crew_dir>/README.md`.
-- **Session state and decisions** — `auto_explore/<session_id>/state.json` and `auto_explore/<session_id>/decisions.md`. Main initializes these on first launch.
-- **Evidence and outputs** — `raw_logs/auto_explore/<session_id>/` and `auto_explore/<session_id>/`. Use the role-specific evidence references in the crew README.
+- **Session state and decisions** — `<EXP_ROOT>/<session_id>/state.json` and `<EXP_ROOT>/<session_id>/decisions.md`. Main initializes these on first launch.
+- **Evidence and outputs** — `<RAW_ROOT>/<session_id>/` and `<EXP_ROOT>/<session_id>/`. Use the role-specific evidence references in the crew README.
 
 Keep the goal active while Main monitors the campaign and dispatches the Scheduler's research decisions. Relay the Scheduler's steering briefs and Main's operational facts to the human. Send answers back to Main for recording and dispatch. Close the goal when Main returns the recorded stopping reason and final report with the Scheduler's research findings, and give the human the result and report link.

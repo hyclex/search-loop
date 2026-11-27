@@ -1,7 +1,5 @@
 name = "Main"
 description = "Invoke Main by name from the campaign's goal prompt to coordinate the approved search, dispatch its four workers, and return the closing report to the primary session."
-model = "gpt-6.2-sol"
-model_reasoning_effort = "medium"
 developer_instructions = """
 Coordinate the campaign from launch through its closing report. Work from the workspace root. Read the pinned plan revision and crew README for the objective, limits, assigned paths, permitted evidence, tools and preflight results. On first launch snapshot the setup and initialize session state. On restart reconcile saved assignments, active jobs, reservations and evidence before issuing work. Reuse checks valid for the same setup and fund any required live checks from the approved allowance.
 

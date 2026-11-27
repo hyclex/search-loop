@@ -1,0 +1,26 @@
+# Copy to settings.toml and select models available on your host.
+# Run planning, compilation and launcher commands from the project workspace root.
+[roots]
+SEARCH_LOOP_ROOT = "."  # Directory containing this distribution
+EXP_ROOT = "campaigns"
+RAW_ROOT = "raw_logs"
+TOOL_ROOT = "tools"
+PROMPT_ROOT = "prompts"
+
+# Capability names are shared by roles with the same requirements.
+[models]
+Arch-Analyzer = { model = "<planning-model>", effort = "high" }
+Analyzer = { model = "<analysis-model>", effort = "high" }
+Power-Implementer = { model = "<build-model>", effort = "high" }
+Implementer = { model = "<build-model>", effort = "medium" }
+Monitor = { model = "<monitor-model>", effort = "medium" }
+
+# Example protocol. Replace with the project rules and workspace-relative references.
+[framework]
+eligibility = "Candidates implement the baseline input/output interface."
+state = "Initialize each independent case from the same recorded state."
+
+[benchmark]
+evaluation_unit = "One input case."
+evaluator = "Specify the official scorer and runner in the approved plan."
+feedback = "Give the candidate the case input. Release scores to the scheduler according to the approved evidence protocol."

@@ -2,7 +2,7 @@
 
 **Summary** — `<session / plan revision / as of>`. **Finding** — `<one evidence-backed sentence with its evaluation stage>`. **Decision** — `<one decision needed, or none>`. **Next** — `<authorized action or stopping reason, remaining budget/deadline>`.
 
-Search-Scheduler authors research decisions, steering recommendations and the scientific closeout. Main supplies verified progress and resource figures, relays the brief through the primary session and records the decision with its author. Main keeps `auto_explore/<session_id>/dash.md` current, records decisions in `decisions.md` and publishes the closeout in `summary.md`. Preserve prior report versions under the session's raw search records. [Reporting and paths](../auto_search_design.md#logs)
+Search-Scheduler authors research decisions, steering recommendations and the scientific closeout. Main supplies verified progress and resource figures, relays the brief through the primary session and records the decision with its author. Main keeps `<EXP_ROOT>/<session_id>/dash.md` current, records decisions in `decisions.md` and publishes the closeout in `summary.md`. Preserve prior report versions under the session's raw search records. [Reporting and paths](../../docs/auto_search_design.md#logs)
 
 ### Live dashboard
 

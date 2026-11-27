@@ -1,6 +1,6 @@
 # Search state
 
-**Summary** — For session `<session_id>`, record the Scheduler's research decisions, the work Main has committed, and the evidence behind each action. Main alone updates `auto_explore/<session_id>/state.json`. Workers return changes by ID. [Session paths and ownership](../auto_search_design.md#detailed-paths)
+**Summary** — For session `<session_id>`, record the Scheduler's research decisions, the work Main has committed, and the evidence behind each action. Main alone updates `<EXP_ROOT>/<session_id>/state.json`. Workers return changes by ID. [Session paths and ownership](../../docs/auto_search_design.md#detailed-paths)
 
 Use the following logical fields in the compiled state. A queue entry points to one idea or work record. Rebuilding a sorted view must preserve the underlying IDs and lineage.
 

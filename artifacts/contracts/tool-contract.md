@@ -1,6 +1,6 @@
 # Tool contract
 
-**Summary** — `<tool/adapter>` performs `<operation>` for `<caller>`. Its verified capability is `<behavior and evidence>`. Main checks requested operations against this record before admitting work. [Crew design](../executor_crews.md) · [Session paths](../auto_search_design.md#detailed-paths)
+**Summary** — `<tool/adapter>` performs `<operation>` for `<caller>`. Its verified capability is `<behavior and evidence>`. Main checks requested operations against this record before admitting work. [Crew design](../../docs/executor_crews.md) · [Session paths](../../docs/auto_search_design.md#detailed-paths)
 
 Complete one entry for each tool used by the crew, in its README or an existing tool inventory. Reuse verified tools. State any missing capability and the action it blocks.
 

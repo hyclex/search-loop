@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "templates/launch.py"
+TEMPLATE = Path(__file__).resolve().parents[1] / "artifacts/runtime/launch.py"
 HOST = """
 import json
 from time import time_ns
@@ -38,7 +38,7 @@ class LauncherTest(unittest.TestCase):
             root = Path(temp)
             identities = []
             for session, version in [('alpha', 'v_01'), ('beta', 'v_02')]:
-                crew = root / 'auto_explore' / session / 'agents' / version
+                crew = root / 'campaigns' / session / 'agents' / version
                 host = crew / 'host'
                 host.mkdir(parents=True)
                 script = shutil.copy(TEMPLATE, host)
