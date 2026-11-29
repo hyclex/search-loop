@@ -1,0 +1,26 @@
+# Run every tutorial command from the directory containing this file.
+[roots]
+SEARCH_LOOP_ROOT = ".."
+EXP_ROOT = "auto_explore"
+RAW_ROOT = "raw_logs/auto_explore"
+TOOL_ROOT = "problem"
+PROMPT_ROOT = "auto_explore/planning"
+
+# This demo uses one Codex model. Select another if your host requires it.
+# Setup runs before the timer. Runtime workers handle short, frequent assignments.
+[models]
+Arch-Analyzer = { model = "gpt-6.2-astra", effort = "ultra" }
+Analyzer = { model = "gpt-6.2-astra", effort = "max" }
+Power-Implementer = { model = "gpt-6.2-astra", effort = "high" }
+Implementer = { model = "gpt-6.2-sol", effort = "high" }
+Monitor = { model = "gpt-6.2-sol", effort = "medium" }
+
+[framework]
+eligibility = "A single-file standard-library Python solver and fixed JSON configuration."
+state = "Use a fresh single-CPU process per graph."
+
+[benchmark]
+name = "Weighted Max-Cut on 12 Internet Topology Zoo networks"
+protocol = "Read README.md under TOOL_ROOT. Use evaluate.py and graphs.toml from that directory."
+evaluation_unit = "One topology; evaluate every graph in the assigned split."
+feedback = "Release development evidence for proposals. Only the trusted runner accesses confirmation until frozen results are released for closeout."

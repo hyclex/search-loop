@@ -67,6 +67,7 @@ The [settings file](../settings.example.toml) maps Arch-Analyzer, Analyzer, Powe
 Typical Inputs
 
 - **Search plan** — The agreed `plan.md`. It defines the objective, search scope, starting variants, candidate generation strategy, selection rule, evaluation protocol, and resource limits. Each agent gets the view of the approved revision that its role may access. [Search Planning](auto_search_design.md#search-planning)
+- **System settings** — The compile request supplies the settings path alongside the approved plan path. The setup session pins the selected settings and role definitions for the crew. [Compile a search plan](../artifacts/compile/compile_plan.md)
 
 ### System Level Optimization Crews
 

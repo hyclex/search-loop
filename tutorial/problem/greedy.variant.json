@@ -1,0 +1,17 @@
+{
+  "variant_id": "greedy",
+  "parent": null,
+  "role": "baseline and eligible comparator",
+  "hypothesis": "Assigning each vertex using edges to previously assigned vertices produces a reproducible starting cut.",
+  "comparison": "Score every challenger and greedy on the same graphs in each split under the same solver limits.",
+  "entrypoint": "greedy.py",
+  "shared_dependencies": [],
+  "configuration": {},
+  "execution": "Visit vertices in index order and place each opposite the greater total weight among assigned neighbors. Break ties with label zero.",
+  "memory_structure": "Labels assigned so far and earlier neighbors for the current graph.",
+  "retrieval": "Read the earlier neighbors of the current vertex.",
+  "adaptation": "None.",
+  "evidence_and_update": "Use input edge weights and assigned labels. Append one label per vertex.",
+  "feedback_access": "Current graph only. The evaluator computes the score after the solver returns.",
+  "lifetime_and_reset": "Initialize empty labels for every call. No state survives between graphs."
+}

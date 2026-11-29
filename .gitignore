@@ -9,3 +9,12 @@ __pycache__/
 /settings.toml
 /campaigns/
 /raw_logs/
+/tutorial/runs/
+/tutorial/search_loop/
+/search_loop/
+/tutorial/.codex/
+/tutorial/*.log
+/tutorial/settings.toml
+/tutorial/auto_explore/
+/tutorial/raw_logs/
+/tutorial/problem/cache/

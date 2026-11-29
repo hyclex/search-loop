@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <title>
+   Search Loop · Profile viewer
+  </title>
+  <link href="/style.css" rel="stylesheet"/>
+  <script defer="" src="/viewer.js">
+  </script>
+ </head>
+ <body>
+  <header>
+   <div class="brand">
+    Search Loop
+    <span>
+     /
+    </span>
+    <small>
+     Profile viewer
+    </small>
+   </div>
+   <button id="refresh">
+    Refresh
+   </button>
+  </header>
+  <main>
+   <p hidden="" id="error" role="alert">
+   </p>
+   <section id="index">
+    <h1>
+     Search campaigns
+    </h1>
+    <div id="catalog">
+    </div>
+   </section>
+   <section hidden="" id="campaign">
+    <button id="back">
+     All campaigns
+    </button>
+    <h1 id="name">
+    </h1>
+    <label>Phase <select id="phase"></select></label>
+    <nav>
+     <button id="profiling">
+      Profiling
+     </button>
+     <button id="replaying">
+      Replay
+     </button>
+    </nav>
+    <section id="statistics">
+     <div class="controls">
+      <label>
+       From
+       <select id="lo">
+       </select>
+      </label>
+      <label>
+       Through
+       <select id="hi">
+       </select>
+      </label>
+      <label>
+       Values
+       <select id="mode">
+        <option>
+         Totals
+        </option>
+        <option>
+         Per request / response / turn
+        </option>
+       </select>
+      </label>
+     </div>
+     <div id="tables">
+     </div>
+    </section>
+    <section hidden="" id="replay">
+     <div class="workbench">
+      <aside>
+       <div class="steps">
+        <button id="prev">
+         Previous
+        </button>
+        <button id="next">
+         Next
+        </button>
+       </div>
+       <div id="jumps">
+       </div>
+      </aside>
+      <div class="workspace">
+       <div id="position">
+       </div>
+       <div class="panes">
+        <section>
+         <h2>
+          Idea queue
+         </h2>
+         <div id="queue">
+         </div>
+        </section>
+        <section>
+         <h2>
+          Operations
+         </h2>
+         <div id="active">
+         </div>
+        </section>
+       </div>
+      </div>
+     </div>
+    </section>
+   </section>
+  </main>
+ </body>
+</html>

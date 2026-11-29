@@ -51,7 +51,38 @@ def evidence(item):
         require(nonempty(item[key]), f"empty {key}")
 
 
+def check_replay(data, phase):
+    """Validate the optional v1 navigation and dependency evidence."""
+    if "replay" not in data:
+        return
+    meta = data["replay"]
+    require(isinstance(meta, dict), "invalid replay metadata")
+    for name in (("function", "wait_target") if phase == "start" else ("test",)):
+        if name in meta:
+            require(nonempty(meta[name]), f"invalid replay {name}")
+    links = "predecessors" if phase == "start" else "terminal"
+    if links in meta:
+        ids = meta[links]
+        require(isinstance(ids, list) and all(nonempty(i) for i in ids)
+                and len(set(ids)) == len(ids), f"invalid {links}")
+    if phase == "start" and "credit_weights" in meta:
+        weights = meta["credit_weights"]
+        require(isinstance(weights, dict) and all(nonempty(model) and isinstance(rates, list)
+                and len(rates) == 3 and all(type(r) in (float, int) and math.isfinite(r)
+                and r >= 0 for r in rates) for model, rates in weights.items()), "invalid credit weights")
+    if phase == "finish" and "unchanged" in meta:
+        require(type(meta["unchanged"]) is bool, "invalid wait outcome")
+    if phase == "finish" and "queue" in meta:
+        snapshot = meta["queue"]
+        require(isinstance(snapshot, dict) and "revision" in snapshot, "missing queue revision")
+        ids = snapshot.get("queue")
+        require(isinstance(ids, list) and all(nonempty(i) for i in ids)
+                and len(set(ids)) == len(ids), "invalid ordered queue")
+        require(isinstance(snapshot.get("ideas"), dict), "missing idea details")
+
+
 def check_start(data):
+    check_replay(data, "start")
     for key in ("session", "crew", "plan", "actor", "stage", "kind", "source"):
         require(nonempty(data.get(key)), f"missing {key}")
     require(data.get("owner") in ("search", "candidate"), "invalid cost owner")
@@ -64,6 +95,7 @@ def check_start(data):
 
 
 def check_finish(data, start):
+    check_replay(data, "finish")
     require(data.get("status") in ("succeeded", "failed", "cancelled"), "invalid outcome")
     evidence(data.get("output"))
     metrics = data.get("metrics")

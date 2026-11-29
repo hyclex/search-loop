@@ -37,7 +37,7 @@ Maintain a shortlist of promising performance–cost tradeoffs. Each search plan
 
 ### Campaign settings
 
-Read the selected settings file alongside this design. It binds the workspace roots, role capabilities, framework requirements and benchmark protocol. See the [settings example](../settings.example.toml). Record campaign-specific choices in the approved plan.
+The search plan defines the comparisons, benchmark protocol, evidence permissions and resource limits for human approval. At compilation, supply the approved plan and a separate settings file. It binds the workspace roots, role capabilities, and framework and benchmark configuration used to execute the plan. [Settings example](../settings.example.toml)
 
 ## Preliminaries
 
@@ -162,6 +162,8 @@ The host opens `Recorder(path)` in the existing raw search directory. Call `star
 | Measurements | Model calls and turns report `input_tokens`, `output_tokens`, `credits`, and `provider_charge`. Each measurement contains either an `unavailable` reason or a numeric `value`, `unit` and `scope`. Use `tokens`, `credits` or an uppercase three-letter currency code for these units. Use `operation` for an attributable measurement, `inclusive` for a rollup, and `account` for an account observation such as weekly quota remaining. For weekly quota remaining, use `weekly_quota_remaining` with unit `percent` when reported as a percentage. Record `cached_input_tokens` when measured and mark completed-response replay with `cache_hit: true` in the finish data. |
 
 Use `events(path)` for read-only replay. It yields `seq`, `operation_id`, `phase`, `at` and `data` in committed observation order. Join start and finish by operation ID for stage navigation and durations. Compute session elapsed time from the root. For spending, count each physical charge once, group by owner and unit, and show measured coverage. Keep inclusive totals and account observations out of per-operation sums. If two sources observe the same charge, designate one as its accounting source.
+
+The [viewer recording contract](../profiling/README.md#recording-new-campaigns) defines additive v1 fields for queue revisions, test completions, wait outcomes, function labels, credit weighting and causal timing.
 
 The SQLite `user_version` identifies the format. Extend v1 with optional fields. Preserve v1 replay against the [frozen fixture](../tests/fixtures/harness_profile_v1.sql) when introducing a new version. Pre-standard sessions keep their native evidence. Validate a profile from the workspace root with `python3 <SEARCH_LOOP_ROOT>/artifacts/runtime/harness_profile.py validate <profile.sqlite3>`. Validation checks recorded events and reports unfinished operations. The [compile readiness check](../artifacts/compile/compile_plan.md) verifies capture coverage against an independent observation of the harness.
 

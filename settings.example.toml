@@ -9,11 +9,11 @@ PROMPT_ROOT = "prompts"
 
 # Capability names are shared by roles with the same requirements.
 [models]
-Arch-Analyzer = { model = "<planning-model>", effort = "high" }
-Analyzer = { model = "<analysis-model>", effort = "high" }
-Power-Implementer = { model = "<build-model>", effort = "high" }
-Implementer = { model = "<build-model>", effort = "medium" }
-Monitor = { model = "<monitor-model>", effort = "medium" }
+Arch-Analyzer = { model = "gpt-6.2-astra", effort = "ultra" }
+Analyzer = { model = "gpt-6.2-astra", effort = "max" }
+Power-Implementer = { model = "gpt-6.2-astra", effort = "high" }
+Implementer = { model = "gpt-6.2-sol", effort = "high" }
+Monitor = { model = "gpt-6.2-sol", effort = "medium" }
 
 # Example protocol. Replace with the project rules and workspace-relative references.
 [framework]

@@ -1,0 +1,19 @@
+repository = "https://raw.githubusercontent.com/mroughan/InternetTopologyZoo"
+revision = "51118849b99534f01010d885d66321433a7eef9e"
+
+# Preserve table order for matched evaluations. Values hash the upstream GraphML bytes.
+[development]
+AttMpls = "c32c3aeb985ee1cf197e016c02bd7b9a271c5d951598733ad3ddc0c5ed63e394"
+Bellcanada = "483bca149f53d469b9cffa03231337ea1584c607e19d74021477ac809db31c2b"
+Deltacom = "3fbfc57e17520fdd7f28b62a2a7c39f16a1e07f16a7192983d695253c2153465"
+Esnet = "c1ad7132fc9e35d171733ea152b00ed47a7a4a86d40f0f374a090487a2990255"
+Intellifiber = "ef357e0701c56347799eee9bf72e44f0e5b845f4de492e6496378faf5337e097"
+Interoute = "052b4575b5312372f5bda1dcbb519db5c9ce399e2a3e3eb5182d5a7bd9979b88"
+Surfnet = "b14dffb47ea02d3f029329cc65fd3e410da50c5e83b8a004b3b487a28b5bd362"
+TataNld = "aaa0f6c283ece2d2365afbcecd90fbd112d3e064b9fb420e94c07a0f80253ae2"
+
+[confirmation]
+Colt = "e20cd0f5ecf0279d3308b90fa6749c41563d8463e45ba13f19460289f94946c5"
+Garr = "cbde11260d36da2a9f8fc04434506997411ba7e65a0b330932c2745a3bc514ad"
+Renater2010 = "f330ff073c427f5457344d59e7ab4b32800b549966c37a9768737728696d750c"
+UsCarrier = "8fbb72f0ee93a08f062a8be1844c393e232ca4e59185254694651a026b2254ee"

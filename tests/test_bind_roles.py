@@ -22,13 +22,21 @@ class BindingTest(unittest.TestCase):
             shutil.copytree(ROOT / "artifacts", checkout / "artifacts")
             shutil.copytree(ROOT / "docs", checkout / "docs")
             settings = workspace / "local.toml"
-            example = (ROOT / "settings.example.toml").read_text()
-            settings.write_text(example.replace('= "."', '= "search loop"')
-                                .replace('"campaigns"', '"experiments"')
-                                .replace('<analysis-model>', 'analysis-fixture')
-                                .replace('<build-model>', 'build-fixture')
-                                .replace('<monitor-model>', 'monitor-fixture')
-                                .replace('<planning-model>', 'planner-fixture'))
+            settings.write_text("""\
+[roots]
+SEARCH_LOOP_ROOT = "search loop"
+EXP_ROOT = "experiments"
+RAW_ROOT = "raw_logs"
+TOOL_ROOT = "tools"
+PROMPT_ROOT = "prompts"
+
+[models]
+Arch-Analyzer = { model = "planner-fixture", effort = "high" }
+Analyzer = { model = "analysis-fixture", effort = "high" }
+Power-Implementer = { model = "build-fixture", effort = "high" }
+Implementer = { model = "build-fixture", effort = "medium" }
+Monitor = { model = "monitor-fixture", effort = "medium" }
+""")
             cmd = [sys.executable, "-B", "search loop/artifacts/compile/bind_roles.py",
                    "local.toml", "experiments/demo/agents/v_01"]
             crew = workspace / cmd[-1]

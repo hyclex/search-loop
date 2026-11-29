@@ -1,11 +1,11 @@
 # Generate a search plan
 
-Give the generator a campaign brief. It drafts a plan for human review at `<EXP_ROOT>/<session_id>/plan.md` by default and identifies any decisions needed before approval. [Generator prompt](generate_plan.md)
+Give the generator a campaign brief with the objective, benchmark protocol or reference, permitted evidence and resource limits. It drafts a plan for human review at `campaigns/<session_id>/plan.md` by default and identifies any decisions needed before approval. [Generator prompt](generate_plan.md)
 
-From a session at the workspace root, submit the following prompt. Supply inline text or a workspace-root-relative path as the value of `campaign_brief`. To name the campaign, append `and session_id="<your session ID>"`.
+From a session at the workspace root, submit the following prompt. Supply inline text or a workspace-root-relative path as the value of `campaign_brief`. To name the campaign, append `and session_id="<your session ID>"`. To choose the draft's location, supply `output_path="<campaign directory>/plan.md"`.
 
 ```text
-Follow <SEARCH_LOOP_ROOT>/refs/plan_generators/generate_plan.md with settings_path="<your settings file>" and campaign_brief="<your brief or its path>"
+Follow refs/plan_generators/generate_plan.md with campaign_brief="<your brief or its path>".
 ```
 
 ## Example campaign brief
@@ -18,4 +18,4 @@ This example uses a benchmark with independent inputs. Supply the baseline and d
 
 A brief can specify a search strategy and state organization, suggest efficiency techniques, or leave these choices open.
 
-Review the draft’s executable metrics, selection rule, evidence permissions and resource limits, then pass the approved plan path to the compiler. [Plan compiler](../../artifacts/compile/compile_plan.md)
+Review the draft’s executable metrics, selection rule, evidence permissions and resource limits, then pass the approved plan path and the system settings path to the compiler. [Plan compiler](../../artifacts/compile/compile_plan.md)
