@@ -6,7 +6,7 @@ Search Loop helps a human and an AI crew search for better solutions under a lim
 
 Compilation uses Python 3.11 or later. Run commands from the workspace root. The examples below assume Search Loop is checked out there. For a nested checkout, prefix the generator and compiler paths with its directory.
 
-1. **Generate a draft.** Skip this optional step if you already have a plan. Otherwise, give the generator your objective, benchmark protocol, constraints, and any proposed strategy or development evidence. It writes the draft to `campaigns/<session_id>/plan.md` by default. Use `output_path` to choose another location. [Plan generator guide](refs/plan_generators/README.md) · [Generator prompt](refs/plan_generators/generate_plan.md)
+1. **Generate a draft.** Skip this optional step if you already have a plan. Otherwise, give the generator your objective, benchmark protocol, constraints, and any proposed strategy or development evidence. It writes the draft to `campaigns/<session_id>/plan.md` by default. For a custom experiment root, use `output_path="<EXP_ROOT>/<session_id>/plan.md"` to draft directly in the intended session directory. [Plan generator guide](refs/plan_generators/README.md) · [Generator prompt](refs/plan_generators/generate_plan.md)
 
    ```text
    Follow refs/plan_generators/generate_plan.md with campaign_brief="<your campaign brief>".
@@ -19,7 +19,7 @@ Compilation uses Python 3.11 or later. Run commands from the workspace root. The
    Follow artifacts/compile/compile_plan.md with search_plan_path="<path to the approved search plan>" and settings_path="settings.toml".
    ```
 
-   Setup pins the selected settings in the crew’s `bindings/settings.toml`, records their SHA-256, and returns the crew version, readiness, README, and exact Python start and resume commands.
+   Setup pins the plan and its session runner under `<EXP_ROOT>/<session_id>/`, even when the source plan is elsewhere. It pins the selected settings in the crew’s `bindings/settings.toml`, records their SHA-256, and returns the crew version, readiness, README, and exact Python start and resume commands.
 
 4. **Start Main.** Once the crew is ready, run its generated start command in an interactive terminal at the workspace root. Copy the exact command from the crew README. It has this form:
 

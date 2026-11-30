@@ -20,6 +20,8 @@ python3 -B profiling/serve.py --raw-root tutorial/raw_logs/auto_explore
 
 Choose **Search** or **Compilation v_XX** using the phase selector. The catalog defaults to Search when available, otherwise to the newest recorded crew version. Times and quota figures refer to the selected phase. Compiler replay offers assignment, turn and handoff jumps. Compiler response records carry token usage and receipt time. Request latency requires separately observed request boundaries. Partial coverage is indicated in Profiling. [Automatic compiler capture and historical import](../artifacts/compile/PROFILE.md)
 
+A compiler dispatch that failed or was cancelled before it acquired a child thread contributes no compiler usage. Once a thread is registered, missing turn or response evidence leaves the compilation’s weekly estimate unavailable.
+
 The discovery patterns are `<raw-root>/*/search/profile.sqlite3` and `<raw-root>/*/compile/v_*/profile.sqlite3`. An empty list means the chosen root has no discoverable campaigns. The viewer skips pre-standard collections. A campaign with an unfinished Main appears through its latest observation. **Refresh** opens a new snapshot.
 
 ### From another machine

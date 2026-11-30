@@ -1,6 +1,7 @@
 """Record setup dispatches and import verified compiler rollout evidence into a v1 profile."""
 
 import argparse
+from bisect import bisect_right
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -40,15 +41,26 @@ class Capture:
         self.recorder = Recorder(path)
         self.saved = {(e["operation_id"], e["phase"]): e for e in events(path)}
         self.identity = dict(session=session, crew=crew, plan=digest)
+        self.setups = set()
         if ("setup", "start") in self.saved:
             root = self.saved["setup", "start"]["data"]
             require(
                 all(root[k] == v for k, v in self.identity.items()), "Profile belongs to another plan or crew"
             )
+            self.setups.add(root["input"]["inline"]["setup_thread"])
         with sqlite3.connect(path) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS resumed_setups(thread TEXT PRIMARY KEY)")
+            self.setups.update(row[0] for row in db.execute("SELECT thread FROM resumed_setups"))
+            # Older profiles had a UNIQUE constraint on thread in addition to the attempt primary key.
+            legacy = any(row[3] == "u" for row in db.execute("PRAGMA index_list(compiler_threads)"))
+            if legacy:
+                db.execute("ALTER TABLE compiler_threads RENAME TO legacy_threads")
             db.execute(
-                "CREATE TABLE IF NOT EXISTS compiler_threads(attempt TEXT PRIMARY KEY, thread TEXT UNIQUE, mode TEXT NOT NULL, rollout TEXT)"
+                "CREATE TABLE IF NOT EXISTS compiler_threads(attempt TEXT PRIMARY KEY, thread TEXT NOT NULL, mode TEXT NOT NULL, rollout TEXT)"
             )
+            if legacy:
+                db.execute("INSERT INTO compiler_threads SELECT * FROM legacy_threads ORDER BY rowid")
+                db.execute("DROP TABLE legacy_threads")
 
     def record(self, op, phase, at, data):
         old = self.saved.get((op, phase))
@@ -90,7 +102,17 @@ class Capture:
         )
 
     def begin(self, setup, at):
-        self.start("setup", "Compilation setup", "main", None, at, {"setup_thread": setup})
+        require(isinstance(setup, str) and setup.strip(), "Supply the setup thread ID")
+        root = self.saved.get(("setup", "start"))
+        if root is None or setup == root["data"]["input"]["inline"]["setup_thread"]:
+            self.start("setup", "Compilation setup", "main", None, at, {"setup_thread": setup})
+        elif setup not in self.setups:
+            require(("setup", "finish") not in self.saved, "Compilation already finished")
+            with sqlite3.connect(self.path) as db:
+                child = db.execute("SELECT 1 FROM compiler_threads WHERE thread=?", (setup,)).fetchone()
+                require(not child, "Compiler thread cannot be a setup thread")
+                db.execute("INSERT INTO resumed_setups VALUES(?)", (setup,))
+        self.setups.add(setup)
 
     def dispatch(self, attempt, role, at=None, note=None, retry=None):
         require(role in ROLES, "Unknown compiler role")
@@ -105,28 +127,47 @@ class Capture:
             retry="assignment:" + retry if retry else None,
         )
 
-    def sync(self, attempt, thread, rollout=None, mode="named"):
+    def bind_thread(self, attempt, thread, mode, rollout=None):
         assignment = "assignment:" + attempt
-        start = self.saved[assignment, "start"]["data"]
-        setup = self.saved["setup", "start"]["data"]["input"]["inline"]["setup_thread"]
+        start = self.saved[assignment, "start"]
         require(mode in ("named", "delegated", "standalone"), "Unknown dispatch mode")
-        location = str(Path(rollout).resolve()) if rollout else None
         UUID(thread)
+        require(thread not in self.setups, "Wrong compiler thread")
+        location = str(Path(rollout).resolve()) if rollout else None
         with sqlite3.connect(self.path) as db:
-            db.execute(
-                "INSERT OR IGNORE INTO compiler_threads VALUES(?,?,?,?)", (attempt, thread, mode, location)
-            )
-            require(
-                db.execute("SELECT thread,mode FROM compiler_threads WHERE attempt=?", (attempt,)).fetchone()
-                == (thread, mode),
-                "Conflicting thread or duplicate assignment",
-            )
-            if location:
-                db.execute("UPDATE compiler_threads SET rollout=? WHERE attempt=?", (location, attempt))
+            bindings = db.execute(
+                "SELECT attempt,mode,rollout FROM compiler_threads WHERE thread=? ORDER BY rowid", (thread,)
+            ).fetchall()
+            assignments = ["assignment:" + row[0] for row in bindings]
+            current = db.execute(
+                "SELECT thread,mode,rollout FROM compiler_threads WHERE attempt=?", (attempt,)
+            ).fetchone()
+            if current:
+                require(current[:2] == (thread, mode), "Conflicting compiler thread binding")
+                if location and location != current[2]:
+                    db.execute("UPDATE compiler_threads SET rollout=? WHERE attempt=?", (location, attempt))
+                location = location or current[2]
             else:
-                (rollout,) = db.execute(
-                    "SELECT rollout FROM compiler_threads WHERE attempt=?", (attempt,)
-                ).fetchone()
+                if bindings:
+                    prior = assignments[-1]
+                    returned = self.saved.get((prior, "finish"))
+                    require(
+                        start["data"]["retry_of"] == prior
+                        and start["data"]["actor"] == self.saved[prior, "start"]["data"]["actor"]
+                        and mode == bindings[-1][1]
+                        and returned is not None
+                        and timestamp(returned["at"]) <= timestamp(start["at"]),
+                        "Reusing a compiler thread requires a linked retry after its prior return",
+                    )
+                    location = location or bindings[-1][2]
+                db.execute("INSERT INTO compiler_threads VALUES(?,?,?,?)", (attempt, thread, mode, location))
+                assignments.append(assignment)
+        return assignments, location
+
+    def sync(self, attempt, thread, rollout=None, mode="named"):
+        assignments, rollout = self.bind_thread(attempt, thread, mode, rollout)
+        assignment = "assignment:" + attempt
+        role = self.saved[assignment, "start"]["data"]["actor"]
         if rollout is None:
             archive = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "sessions"
             matches = list(archive.glob(f"*/*/*/rollout-*-{thread}.jsonl"))
@@ -147,24 +188,33 @@ class Capture:
             return "Thread registered; waiting for rollout header"
         require(rows and rows[0]["type"] == "session_meta", "Missing initial compiler identity")
         meta = rows[0]["payload"]
-        require(meta["id"] == thread and thread != setup, "Wrong compiler thread")
+        require(meta["id"] == thread, "Wrong compiler thread")
         source = meta.get("source")
         spawn = source.get("subagent", {}).get("thread_spawn", {}) if isinstance(source, dict) else {}
         if mode == "standalone":
             require(not spawn and not meta.get("parent_thread_id"), "Expected standalone invocation")
+            setup = self.saved["setup", "start"]["data"]["input"]["inline"]["setup_thread"]
         else:
-            require(spawn.get("parent_thread_id") == setup, "Compiler parent does not match setup")
-        role = start["actor"]
+            setup = spawn.get("parent_thread_id")
+            require(setup in self.setups, "Compiler parent does not match setup")
         actual_role = spawn.get("agent_role", meta.get("agent_role"))
         require(actual_role not in ROLES or actual_role == role, "Contradictory compiler role")
         if mode == "named":
             require(spawn.get("agent_role", meta.get("agent_role")) == role, "Compiler role mismatch")
         identity = {"thread_id": thread, "setup_thread": setup, "host_role": actual_role, "mode": mode}
-        self.start("thread:" + thread, role, "thread_identity", assignment, rows[0]["timestamp"], identity)
-        self.end("thread:" + thread, rows[0]["timestamp"], "succeeded", None)
-        return self.ingest(rows, assignment, role, thread)
+        identity_op = "thread:" + thread
+        at = rows[0]["timestamp"]
+        self.start(identity_op, role, "thread_identity", assignments[0], at, identity)
+        self.end(identity_op, at, "succeeded", None)
+        if assignment != assignments[0]:
+            # The existing thread was bound to this retry at dispatch, after its original spawn.
+            identity_op += ":" + attempt
+            at = self.saved[assignment, "start"]["at"]
+            self.start(identity_op, role, "thread_identity", assignment, at, identity)
+            self.end(identity_op, at, "succeeded", None)
+        return self.ingest(rows, assignments, assignment, role, thread)
 
-    def ingest(self, rows, assignment, role, thread):
+    def ingest(self, rows, assignments, requested, role, thread):
         # Forked rollouts contain copied parent task starts, contexts, messages and tool calls.
         # Only a thread-addressed observation can establish ownership of a turn.
         owned = {
@@ -204,16 +254,17 @@ class Capture:
         totals = Counter()
         turn_totals = Counter()
         result = {"responses": 0, "turns": 0}
+        dispatches = [timestamp(self.saved[op, "start"]["at"]) for op in assignments]
         for index, row in enumerate(rows):
             v, family, at = row["payload"], row["type"], row["timestamp"]
             kind = v.get("type")
             if family == "event_msg" and kind == "task_started":
                 active = v["turn_id"] if v["turn_id"] in owned else None
                 if active:
-                    require(
-                        timestamp(at) >= timestamp(self.saved[assignment, "start"]["at"]),
-                        "Turn precedes dispatch",
-                    )
+                    # Use the turn start to select its assignment; cumulative receipts span the whole thread.
+                    which = bisect_right(dispatches, timestamp(at)) - 1
+                    require(which >= 0, "Turn precedes dispatch")
+                    assignment = assignments[which]
                     turn = "turn:" + thread + ":" + active
                     context = contexts.get(active, {})
                     settings = {"effort": context["effort"]} if context.get("effort") else None
@@ -227,7 +278,8 @@ class Capture:
                         model=evidence(context.get("model")),
                         settings=evidence(settings),
                     )
-                    result["turns"] += 1
+                    if assignment == requested:
+                        result["turns"] += 1
                     turn_totals.clear()
                 continue
             if not active or v.get("thread_id", thread) != thread or v.get("turn_id", active) != active:
@@ -261,7 +313,8 @@ class Capture:
                     metrics["credits"] = credit
                 self.start(op, role, "response_receipt", turn, at, None)
                 self.end(op, at, "succeeded", {"response_id": receipt}, metrics)
-                result["responses"] += 1
+                if assignment == requested:
+                    result["responses"] += 1
             elif family == "response_item" and kind in ("custom_tool_call", "function_call"):
                 op = "tool:" + thread + ":" + v["call_id"]
                 self.start(
@@ -278,7 +331,7 @@ class Capture:
                 if v["call_id"] in calls:
                     self.end(calls[v["call_id"]], at, "succeeded", v.get("output"))
             elif family == "response_item" and (
-                kind == "agent_message" or (kind == "message" and v.get("role") == "user")
+                kind == "agent_message" or (kind == "message" and v.get("role") in ("user", "assistant"))
             ):
                 op = f"message:{turn}:{v.get('id') or index}"
                 content = {"author": v.get("author", v.get("role")), "content": v.get("content")}
@@ -367,15 +420,28 @@ def transaction(path, session, crew, digest):
 def import_manifest(c, manifest, directory):
     require(all(manifest[k] == c.identity[k] for k in ("session", "crew")), "Manifest campaign mismatch")
     require(manifest["plan_sha256"] == c.identity["plan"], "Manifest plan digest mismatch")
+    if ("setup", "start") in c.saved:
+        root = c.saved["setup", "start"]["data"]["input"]["inline"]["setup_thread"]
+        require(root == manifest["setup_thread"], "Manifest initial setup thread mismatch")
     c.begin(manifest["setup_thread"], manifest["started_at"])
+    setups = manifest.get("setup_threads", [])
+    require(isinstance(setups, list), "Expected a list of additional setup threads")
+    for setup in setups:
+        c.begin(setup, None)
+    # A final rollout can already contain every repair turn. Bind all intervals before reading it.
+    syncs = []
     for item in manifest["assignments"]:
         attempt = item["attempt"]
         c.dispatch(attempt, item["role"], item["dispatched_at"], item.get("input"), item.get("retry_of"))
         if item.get("thread"):
             path = directory / item["rollout"] if item.get("rollout") else None
-            print(c.sync(attempt, item["thread"], path, item.get("mode", "named")))
+            mode = item.get("mode", "named")
+            c.bind_thread(attempt, item["thread"], mode, path)
+            syncs.append((attempt, item["thread"], path, mode))
         if item.get("returned_at"):
             c.finish("assignment:" + attempt, item["returned_at"], item["status"], item.get("output"))
+    for args in syncs:
+        print(c.sync(*args))
     if manifest.get("finished_at"):
         c.finish("setup", manifest["finished_at"], manifest["status"], manifest.get("output"))
 

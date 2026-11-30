@@ -9,7 +9,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "artifacts/runtime"))
-from harness_profile import check_event, events, timestamp
+from harness_profile import check_event, snapshot_events, timestamp
 
 
 def obj(value):
@@ -81,8 +81,20 @@ class Profile:
         self.receipts = []
         self.quota = []
         self.warnings = []
+        self.compiler_gaps = []
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            db.execute("BEGIN")
+            self.load_events(db)
+            root = self.ops[self.root]["start"]
+            if root["stage"] == "compile" and root["actor"] == "Compilation setup":
+                self.compiler_coverage(db)
+        from accounting import prepare
+
+        prepare(self)
+
+    def load_events(self, db):
         starts = {}
-        for event in events(path):
+        for event in snapshot_events(db):
             op, phase, at, data = (event[k] for k in ("operation_id", "phase", "at", "data"))
             check_event(op, phase, at, data, starts.get, self.root)
             instant = timestamp(at).timestamp()
@@ -105,26 +117,33 @@ class Profile:
         self.name = root["start"]["session"]
         self.status = root["finish"].get("status", "unfinished")
         self.describe()
-        self.compiler_gaps = []
-        if root["start"]["stage"] == "compile" and root["start"]["actor"] == "Compilation setup":
-            for op, row in self.ops.items():
-                if row["kind"] == "assignment":
-                    role = row["actor"]
-                    turn_ids = {
-                        k
-                        for k, turn in self.ops.items()
-                        if turn["parent"] == op and turn["kind"] == "agent_turn"
-                    }
-                    covered = {r["parent"] for r in self.ops.values() if r["kind"] == "response_receipt"}
-                    if not turn_ids or not turn_ids <= covered:
-                        self.compiler_gaps.append(f"{role} · {op}: response coverage incomplete.")
-            self.warnings.extend(self.compiler_gaps)
-            self.warnings.append(
-                "Quota readings are account-wide. Role estimates allocate the observed change across compiler usage and can include concurrent setup or other account activity."
-            )
-        from accounting import prepare
 
-        prepare(self)
+    def compiler_coverage(self, db):
+        # A binding exists even if the child rollout was unavailable during sync.
+        bound = None
+        registry = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='compiler_threads'")
+        if registry.fetchone():
+            bound = {
+                f"assignment:{attempt}" for (attempt,) in db.execute("SELECT attempt FROM compiler_threads")
+            }
+        covered = {r["parent"] for r in self.ops.values() if r["kind"] == "response_receipt"}
+        for op, row in self.ops.items():
+            if row["kind"] != "assignment":
+                continue
+            turns = {k for k, r in self.ops.items() if r["parent"] == op and r["kind"] == "agent_turn"}
+            if (
+                not turns
+                and bound is not None
+                and op not in bound
+                and row["finish"].get("status") in ("failed", "cancelled")
+            ):
+                continue
+            if not turns or not turns <= covered:
+                self.compiler_gaps.append(f"{row['actor']} · {op}: response coverage incomplete.")
+        self.warnings.extend(self.compiler_gaps)
+        self.warnings.append(
+            "Quota readings are account-wide. Role estimates allocate the observed change across compiler usage and can include concurrent setup or other account activity."
+        )
 
     def evidence(self, op, field, limit=256 * 1024, offset=0):
         source = self.ops[op]["finish" if field == "output" else "start"].get(field, {})

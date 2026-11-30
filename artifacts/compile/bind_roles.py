@@ -32,6 +32,9 @@ def bind(settings_path, crew_dir):
             raise ValueError(f"Set {key} in the workspace settings")
     if Path(roots["SEARCH_LOOP_ROOT"]).resolve() != ARTIFACTS.parent:
         raise ValueError("SEARCH_LOOP_ROOT must select this checkout from the workspace root")
+    agents_dir = crew_dir.resolve().parent
+    if agents_dir.name != "agents" or agents_dir.parent.parent != Path(roots["EXP_ROOT"]).resolve():
+        raise ValueError("Crew directory must be under EXP_ROOT/<session_id>/agents/<crew_version>")
     destination = crew_dir / "bindings"
     files = {"settings.toml": settings_bytes}
     for role, capability in ROLES.items():

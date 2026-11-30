@@ -2,7 +2,7 @@
 
 Give the generator a campaign brief with the objective, benchmark protocol or reference, permitted evidence and resource limits. It drafts a plan for human review at `campaigns/<session_id>/plan.md` by default and identifies any decisions needed before approval. [Generator prompt](generate_plan.md)
 
-From a session at the workspace root, submit the following prompt. Supply inline text or a workspace-root-relative path as the value of `campaign_brief`. To name the campaign, append `and session_id="<your session ID>"`. To choose the draft's location, supply `output_path="<campaign directory>/plan.md"`.
+From a session at the workspace root, submit the following prompt. Supply inline text or a workspace-root-relative path as the value of `campaign_brief`. To name the campaign, append `and session_id="<your session ID>"`. To draft directly under a custom experiment root, supply `output_path="<EXP_ROOT>/<session_id>/plan.md"`. A draft stored elsewhere will be pinned under the experiment root selected at compilation.
 
 ```text
 Follow refs/plan_generators/generate_plan.md with campaign_brief="<your brief or its path>".

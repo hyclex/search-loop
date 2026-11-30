@@ -39,6 +39,11 @@ Monitor = { model = "monitor-fixture", effort = "medium" }
 """)
             cmd = [sys.executable, "-B", "search loop/artifacts/compile/bind_roles.py",
                    "local.toml", "experiments/demo/agents/v_01"]
+            misplaced = "campaigns/demo/agents/v_01"
+            result = subprocess.run([*cmd[:-1], misplaced], cwd=workspace, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("EXP_ROOT", result.stderr)
+            self.assertFalse((workspace / misplaced).exists())
             crew = workspace / cmd[-1]
             digest = hashlib.sha256(settings.read_bytes()).hexdigest()
             for attempt in range(2):

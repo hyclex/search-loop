@@ -202,10 +202,15 @@ def events(path):
     uri = Path(path).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.execute("BEGIN")
-        check_version(db)
-        for seq, op, phase, at, raw in db.execute(
-                "SELECT seq,operation_id,phase,at,data FROM events ORDER BY seq"):
-            yield dict(seq=seq, operation_id=op, phase=phase, at=at, data=json.loads(raw))
+        yield from snapshot_events(db)
+
+
+def snapshot_events(db):
+    """Read v1 events from the caller's SQLite snapshot."""
+    check_version(db)
+    for seq, op, phase, at, raw in db.execute(
+            "SELECT seq,operation_id,phase,at,data FROM events ORDER BY seq"):
+        yield dict(seq=seq, operation_id=op, phase=phase, at=at, data=json.loads(raw))
 
 
 def validate(path):
